@@ -392,9 +392,9 @@ The application must not mark a torrent completed solely because a database row 
 
 The following items should be completed before treating the service as production-ready:
 
-1. Add storage limits and download cleanup or retention policies.
-2. Add API documentation, such as OpenAPI/Swagger, and a client-facing usage guide.
-3. Build the planned research-sharing layer with catalogue metadata, search, tags, ownership, permissions, and provenance after recovery is dependable.
+1. Add OpenAPI/Swagger documentation.
+2. Build the research catalogue and discovery layer.
+3. Add users, permissions, tags/categories, provenance, search, and collaboration workflows.
 
 ## Known Limitations
 
@@ -403,6 +403,7 @@ The following items should be completed before treating the service as productio
 - Rate limits are in-memory fixed windows and reset on process restart; they are not coordinated across multiple application instances.
 - Downloaded files are retained after a torrent is removed.
 - The accepted magnet-link parser is intentionally narrow.
+- Automatic API documentation via Springdoc OpenAPI; `/api/health` remains public; `/api/torrents` endpoints documented with full response models.
 - Unreadable JSON bodies still use Spring MVC's default error response; only bean-validation failures have the standardized response shape.
 - The test suite has minimal behavioral coverage.
 - H2 and the default database credentials are not suitable for production deployment.

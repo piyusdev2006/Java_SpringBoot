@@ -83,6 +83,13 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-data-jpa</artifactId>
 		</dependency>
+<!-- Springdoc OpenAPI Starter -->
+dency>
+gdoc</groupId>
+gdoc-openapi-starter-webmvc-api</artifactId>
+>2.7.0</artifactId>
+dency>
+</dependency>
 
 		<dependency>
 			<groupId>com.h2database</groupId>

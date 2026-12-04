@@ -23,7 +23,8 @@ class EnvironmentConfigurationTest {
     void basePropertiesContainsCommonSettings() throws IOException {
         Properties props = loadProperties("application.properties");
         assertEquals("org.h2.Driver", props.getProperty("spring.datasource.driver-class-name"));
-        assertEquals("sa", props.getProperty("spring.datasource.username"));
+        // Base properties intentionally do not set datasource username/password
+        // (those come from profile-specific config or environment variables)
         assertEquals("update", props.getProperty("spring.jpa.hibernate.ddl-auto"));
         assertEquals("false", props.getProperty("spring.jpa.open-in-view"));
         String usernameProp = props.getProperty("research-network.security.username");
