@@ -264,7 +264,7 @@ The download directory can be changed with the `research-network.download-dir` p
 
 `GET /api/health` is public. All other `/api/**` routes require HTTP Basic authentication with the `RESEARCH_USER` role. Configure a username and password through `RESEARCH_NETWORK_USERNAME` and `RESEARCH_NETWORK_PASSWORD`; the application fails at startup if either value is missing. Do not commit credentials. Use TLS whenever credentials travel over an untrusted network.
 
-This is currently one shared account, not per-user identity or per-torrent ownership. Torrent submissions are limited per authenticated username using a fixed window; defaults are 10 submissions per 60 seconds. Exceeding the limit returns HTTP `429 Too Many Requests` and a `Retry-After` header. Configure `RESEARCH_NETWORK_MAX_SUBMISSIONS_PER_WINDOW` and `RESEARCH_NETWORK_RATE_LIMIT_WINDOW_SECONDS` to adjust the limit. The in-memory limiter resets on application restart and is not shared across instances.
+The primary account uses `RESEARCH_NETWORK_USERNAME` and `RESEARCH_NETWORK_PASSWORD`. Additional accounts can be provisioned through configuration keys such as `research-network.security.users[alice]`, with passwords supplied by deployment configuration or a secret manager. Accounts are held in memory; there is no public registration endpoint or persistent user table. Per-torrent ownership checks are the next security milestone. Torrent submissions are limited per authenticated username using a fixed window; defaults are 10 submissions per 60 seconds. Exceeding the limit returns HTTP `429 Too Many Requests` and a `Retry-After` header. Configure `RESEARCH_NETWORK_MAX_SUBMISSIONS_PER_WINDOW` and `RESEARCH_NETWORK_RATE_LIMIT_WINDOW_SECONDS` to adjust the limit. The in-memory limiter resets on application restart and is not shared across instances.
 
 ## Requirements
 
@@ -376,6 +376,7 @@ The application must not mark a torrent completed solely because a database row 
 - Bean-validation failures return HTTP 400 with `error`, `message`, and field-keyed `fieldErrors`.
 - Engine lifecycle and torrent-recovery events use SLF4J logging; the standalone metadata inspector prints its CLI results to standard output.
 - HTTP Basic protects torrent endpoints; `/api/health` remains public.
+- Additional named accounts can be provisioned through configuration and authenticate independently.
 - Authenticated torrent submissions are rate limited with configurable per-user fixed windows and HTTP 429 responses.
 - Large ISO files under `research-downloads/` are excluded from Git; small metadata fixtures required by tests remain included.
 - Security integration coverage verifies anonymous rejection and authenticated access.
@@ -386,7 +387,7 @@ The application must not mark a torrent completed solely because a database row 
 
 The following items should be completed before treating the service as production-ready:
 
-1. Add per-torrent ownership and authorization before supporting multiple accounts.
+1. Associate torrents with an owner and enforce ownership for detail, listing, pause, resume, and removal.
 2. Make native dependency handling portable for Linux and macOS, or document Windows as an explicit deployment requirement.
 3. Move runtime settings and database credentials into production-safe environment-specific configuration.
 4. Add storage limits and download cleanup or retention policies.

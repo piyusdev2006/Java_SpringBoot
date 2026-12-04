@@ -3,6 +3,7 @@ package com.researchnet.researchnetwork.config;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -16,8 +17,13 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 @Configuration
 @EnableWebSecurity
+@EnableConfigurationProperties(SecurityUsersProperties.class)
 public class SecurityConfig {
 
     @Bean
@@ -52,21 +58,31 @@ public class SecurityConfig {
 
     @Bean
     UserDetailsService userDetailsService(
-            @Value("${research-network.security.username:}") String username,
-            @Value("${research-network.security.password:}") String password,
+            SecurityUsersProperties securityUsersProperties,
             PasswordEncoder passwordEncoder) {
-        if (username.isBlank() || password.isBlank()) {
+        Map<String, String> users = new LinkedHashMap<>(
+                securityUsersProperties.getUsers());
+        String primaryUsername = securityUsersProperties.getUsername();
+        String primaryPassword = securityUsersProperties.getPassword();
+        if (!primaryUsername.isBlank() && !primaryPassword.isBlank()) {
+            users.putIfAbsent(primaryUsername, primaryPassword);
+        }
+
+        if (users.isEmpty() || users.entrySet().stream().anyMatch(
+                entry -> entry.getKey().isBlank() || entry.getValue().isBlank())) {
             throw new IllegalStateException(
-                    "Set RESEARCH_NETWORK_USERNAME and RESEARCH_NETWORK_PASSWORD "
-                            + "before starting the application"
+                    "Configure at least one non-empty research-network.security "
+                            + "user and password"
             );
         }
 
-        UserDetails user = User.withUsername(username)
-                .password(passwordEncoder.encode(password))
-                .roles("RESEARCH_USER")
-                .build();
+        ArrayList<UserDetails> userDetails = new ArrayList<>();
+        users.forEach((username, password) -> userDetails.add(
+                User.withUsername(username)
+                        .password(passwordEncoder.encode(password))
+                        .roles("RESEARCH_USER")
+                        .build()));
 
-        return new InMemoryUserDetailsManager(user);
+        return new InMemoryUserDetailsManager(userDetails);
     }
 }

@@ -112,8 +112,8 @@ Key classes:
 - Structured HTTP 400 response for bean-validation failures with per-field messages
 - SLF4J logging for engine lifecycle and recovery events, including torrent info hash and exception details
 - Stateless HTTP Basic authentication for `/api/**` except public health
-- Environment-provided single research-user credentials and role-based API access
-- HTTP integration test for public health, denied anonymous API access, and authenticated status access
+- Environment-provided primary account plus additional configuration-bound users and role-based API access
+- HTTP integration test for public health, denied anonymous API access, and multiple authenticated accounts
 - Configurable fixed-window limit for torrent submissions per authenticated principal, with HTTP 429 and `Retry-After`
 - Integration coverage for requests within and beyond the configured submission limit
 - Maven test suite currently uses eighteen tests
@@ -122,7 +122,7 @@ Key classes:
 
 Implement one item at a time, in this order unless the live code proves a higher-priority blocker:
 
-1. Add per-torrent ownership/authorization before supporting multiple accounts.
+1. Add per-torrent ownership/authorization so configured accounts can only access their own torrents.
 2. Make native dependency handling portable for Linux and macOS or clearly document Windows-only deployment.
 3. Move runtime settings into environment-specific configuration.
 4. Add database credentials and production persistence configuration.
@@ -136,7 +136,7 @@ Implement one item at a time, in this order unless the live code proves a higher
 - The Windows native dependency is not cross-platform yet.
 - Runtime H2 is file-backed and may require recovery/backup handling.
 - Magnet parsing supports hexadecimal and Base32 BTIH forms; magnet extensions beyond these formats remain unsupported.
-- Authentication is one shared in-memory Basic-auth user, not individual accounts or resource-level ownership.
+- Authentication users are provisioned in-memory from configuration; there is no user registration or persistent account repository.
 - Basic authentication must be used over TLS when exposed outside a trusted local environment.
 - The submission limiter is in-memory and fixed-window; it resets on restart and is not shared across instances.
 - Per-torrent ownership and authorization are not implemented.
@@ -210,7 +210,7 @@ If implementation is blocked:
 
 - Snapshot date: 2026-12-04
 - Last verified state: `./mvnw test` passed with 18 tests, 0 failures, and 0 errors
-- Current first remaining item: add per-torrent ownership/authorization before introducing multiple accounts
+- Current first remaining item: associate torrents with an owner and enforce ownership for detail/list/lifecycle operations
 - Project vision: keep recovery trustworthy before adding the research catalogue and multi-user sharing layer
 
 ## File Updates Checklist
