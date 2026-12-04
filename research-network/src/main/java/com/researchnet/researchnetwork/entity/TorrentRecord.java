@@ -21,6 +21,9 @@ public class TorrentRecord {
     @Column(length = 1000)
     private String downloadDirectory;
 
+    @Column(length = 200)
+    private String ownerUsername;
+
     private LocalDateTime createdAt;
 
     protected TorrentRecord() {
@@ -30,9 +33,18 @@ public class TorrentRecord {
             String infoHash,
             String magnetLink,
             String downloadDirectory) {
+        this(infoHash, magnetLink, downloadDirectory, null);
+    }
+
+    public TorrentRecord(
+            String infoHash,
+            String magnetLink,
+            String downloadDirectory,
+            String ownerUsername) {
         this.infoHash = infoHash;
         this.magnetLink = magnetLink;
         this.downloadDirectory = downloadDirectory;
+        this.ownerUsername = ownerUsername;
         this.createdAt = LocalDateTime.now();
     }
 
@@ -46,6 +58,14 @@ public class TorrentRecord {
 
     public String getDownloadDirectory() {
         return downloadDirectory;
+    }
+
+    public String getOwnerUsername() {
+        return ownerUsername;
+    }
+
+    public void setOwnerUsername(String ownerUsername) {
+        this.ownerUsername = ownerUsername;
     }
 
     public LocalDateTime getCreatedAt() {

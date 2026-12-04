@@ -140,9 +140,14 @@ class ResearchNetworkApplicationTests {
 					torrentRecordRepository,
 					saveDirectory.toString(),
 					new File("gen_signed_20190709_archive.torrent")
-							.getAbsolutePath());
+							.getAbsolutePath(),
+					"test-research-user");
 			recoveryService.restoreTorrents();
 			assertTrue(torrentEngineManager.isTorrentActive(infoHash));
+			assertEquals("test-research-user",
+					torrentRecordRepository.findById(infoHash)
+							.orElseThrow()
+							.getOwnerUsername());
 
 			recoveryService.restoreTorrents();
 			assertTrue(torrentEngineManager.isTorrentActive(infoHash));

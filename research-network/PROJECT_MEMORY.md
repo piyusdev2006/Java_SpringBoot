@@ -116,20 +116,22 @@ Key classes:
 - HTTP integration test for public health, denied anonymous API access, and multiple authenticated accounts
 - Configurable fixed-window limit for torrent submissions per authenticated principal, with HTTP 429 and `Retry-After`
 - Integration coverage for requests within and beyond the configured submission limit
-- Maven test suite currently uses eighteen tests
+- Per-torrent owner persisted with registrations and enforced on list, detail, pause, resume, and removal
+- Owner mismatches return 404 to avoid disclosing another account's torrent
+- Startup migration assigns legacy ownerless rows to the configured primary account
+- Maven test suite currently uses twenty tests
 
 ## Current Remaining Work
 
 Implement one item at a time, in this order unless the live code proves a higher-priority blocker:
 
-1. Add per-torrent ownership/authorization so configured accounts can only access their own torrents.
-2. Make native dependency handling portable for Linux and macOS or clearly document Windows-only deployment.
-3. Move runtime settings into environment-specific configuration.
-4. Add database credentials and production persistence configuration.
-5. Add storage limits and download cleanup/retention policies.
-6. Add OpenAPI/Swagger documentation.
-7. Build the research catalogue and discovery layer.
-8. Add users, permissions, tags/categories, ownership, provenance, search, and collaboration workflows.
+1. Make native dependency handling portable for Linux and macOS or clearly document Windows-only deployment.
+2. Move runtime settings into environment-specific configuration.
+3. Add database credentials and production persistence configuration.
+4. Add storage limits and download cleanup/retention policies.
+5. Add OpenAPI/Swagger documentation.
+6. Build the research catalogue and discovery layer.
+7. Add users, permissions, tags/categories, provenance, search, and collaboration workflows.
 
 ## Known Limitations
 
@@ -139,7 +141,7 @@ Implement one item at a time, in this order unless the live code proves a higher
 - Authentication users are provisioned in-memory from configuration; there is no user registration or persistent account repository.
 - Basic authentication must be used over TLS when exposed outside a trusted local environment.
 - The submission limiter is in-memory and fixed-window; it resets on restart and is not shared across instances.
-- Per-torrent ownership and authorization are not implemented.
+- Legacy ownerless torrent rows are assigned to the primary account during startup; validate this migration policy before deploying with multi-account data.
 - Application startup intentionally fails when `RESEARCH_NETWORK_USERNAME` or `RESEARCH_NETWORK_PASSWORD` is missing.
 - Malformed hashes are `400`; unknown registered-resource hashes are `404`; an inactive handle for a still-registered record may still surface as `400` from the engine manager.
 - Bean-validation failures return HTTP 400 with `error`, `message`, and a `fieldErrors` map; unreadable JSON bodies still use Spring MVC's default error handling.
@@ -209,8 +211,8 @@ If implementation is blocked:
 ## Session Snapshot
 
 - Snapshot date: 2026-12-04
-- Last verified state: `./mvnw test` passed with 18 tests, 0 failures, and 0 errors
-- Current first remaining item: associate torrents with an owner and enforce ownership for detail/list/lifecycle operations
+- Last verified state: `./mvnw test` passed with 20 tests, 0 failures, and 0 errors
+- Current first remaining item: support native libtorrent dependencies beyond Windows or document Windows-only deployment
 - Project vision: keep recovery trustworthy before adding the research catalogue and multi-user sharing layer
 
 ## File Updates Checklist

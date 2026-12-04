@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.io.File;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -34,6 +35,7 @@ public class TorrentEngineService {
     private final TorrentRecordRepository repository;
     private final Path downloadPath;
     private final Path torrentFilePath;
+    private final String primaryUsername;
 
     public TorrentEngineService(
             TorrentEngineManager engineManager,
@@ -41,7 +43,9 @@ public class TorrentEngineService {
             @Value("${research-network.download-dir:downloads}")
                 String downloadDirectory,
                 @Value("${research-network.torrent-file:}")
-                String torrentFile
+                String torrentFile,
+                @Value("${research-network.security.username:}")
+                String primaryUsername
     ) {
         this.engineManager = engineManager;
         this.repository = repository;
@@ -51,12 +55,18 @@ public class TorrentEngineService {
             this.torrentFilePath = torrentFile.isBlank()
                 ? null
                 : Path.of(torrentFile).toAbsolutePath().normalize();
+        this.primaryUsername = primaryUsername;
     }
 
     @PostConstruct
     public void restoreTorrents() {
         for (TorrentRecord record : repository.findAll()) {
             try {
+                if (record.getOwnerUsername() == null
+                        || record.getOwnerUsername().isBlank()) {
+                    record.setOwnerUsername(primaryUsername);
+                    repository.save(record);
+                }
             File saveDirectory =
                 Path.of(record.getDownloadDirectory()).toFile();
             boolean localMetadataAvailable = torrentFilePath != null
@@ -85,7 +95,8 @@ public class TorrentEngineService {
         }
     }
 
-    public Map<String, Object> download(String magnetLink) {
+    public Map<String, Object> download(String magnetLink, String ownerUsername) {
+        requireUsername(ownerUsername);
         if (magnetLink == null ||
                 !magnetLink.startsWith("magnet:?")) {
             throw new IllegalArgumentException(
@@ -109,6 +120,11 @@ public class TorrentEngineService {
         TorrentRecord existing = repository.findById(hash).orElse(null);
 
         if (existing != null) {
+            if (!Objects.equals(existing.getOwnerUsername(), ownerUsername)) {
+                throw new TorrentNotFoundException(
+                        "Torrent was not found: " + hash
+                );
+            }
             throw new TorrentConflictException(
                 "Torrent is already registered: " + hash
             );
@@ -119,7 +135,8 @@ public class TorrentEngineService {
         repository.save(new TorrentRecord(
             hash,
             magnetLink,
-            downloadPath.toString()
+            downloadPath.toString(),
+            ownerUsername
         ));
 
         Map<String, Object> response = new LinkedHashMap<>();
@@ -159,17 +176,20 @@ public class TorrentEngineService {
         return engineManager.getStatus();
     }
 
-    public Map<String, Object> getTorrent(String infoHash) {
+    public Map<String, Object> getTorrent(String infoHash, String ownerUsername) {
         String hash = normalizeInfoHash(infoHash);
-        requireRegistered(hash);
+        requireOwned(hash, ownerUsername);
 
         return engineManager.getTorrentStatus(hash);
     }
 
-    public Map<String, Object> getAllTorrents() {
+    public Map<String, Object> getAllTorrents(String ownerUsername) {
         Map<String, Object> torrents = new LinkedHashMap<>();
 
         for (TorrentRecord record : repository.findAll()) {
+            if (!Objects.equals(record.getOwnerUsername(), ownerUsername)) {
+                continue;
+            }
             String hash = record.getInfoHash();
 
             try {
@@ -191,9 +211,11 @@ public class TorrentEngineService {
         return response;
     }
 
-    public Map<String, Object> pauseTorrent(String infoHash) {
+    public Map<String, Object> pauseTorrent(
+            String infoHash,
+            String ownerUsername) {
         String hash = normalizeInfoHash(infoHash);
-        requireRegistered(hash);
+        requireOwned(hash, ownerUsername);
         engineManager.pauseTorrent(hash);
 
         return Map.of(
@@ -203,9 +225,11 @@ public class TorrentEngineService {
         );
     }
 
-    public Map<String, Object> resumeTorrent(String infoHash) {
+    public Map<String, Object> resumeTorrent(
+            String infoHash,
+            String ownerUsername) {
         String hash = normalizeInfoHash(infoHash);
-        requireRegistered(hash);
+        requireOwned(hash, ownerUsername);
         engineManager.resumeTorrent(hash);
 
         return Map.of(
@@ -215,9 +239,11 @@ public class TorrentEngineService {
         );
     }
 
-    public Map<String, Object> removeTorrent(String infoHash) {
+    public Map<String, Object> removeTorrent(
+            String infoHash,
+            String ownerUsername) {
         String hash = normalizeInfoHash(infoHash);
-        requireRegistered(hash);
+        requireOwned(hash, ownerUsername);
 
         engineManager.removeTorrent(hash);
         repository.deleteById(hash);
@@ -229,10 +255,21 @@ public class TorrentEngineService {
         );
     }
 
-    private void requireRegistered(String hash) {
-        if (!repository.existsById(hash)) {
+    private TorrentRecord requireOwned(String hash, String ownerUsername) {
+        TorrentRecord record = repository.findById(hash).orElse(null);
+        if (record == null
+                || !Objects.equals(record.getOwnerUsername(), ownerUsername)) {
             throw new TorrentNotFoundException(
-                    "Torrent is not registered by this application: " + hash
+                    "Torrent was not found: " + hash
+            );
+        }
+        return record;
+    }
+
+    private void requireUsername(String ownerUsername) {
+        if (ownerUsername == null || ownerUsername.isBlank()) {
+            throw new IllegalArgumentException(
+                    "An authenticated owner is required"
             );
         }
     }

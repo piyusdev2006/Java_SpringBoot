@@ -1,8 +1,11 @@
 package com.researchnet.researchnetwork;
 
+import com.researchnet.researchnetwork.entity.TorrentRecord;
+import com.researchnet.researchnetwork.repository.TorrentRecordRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -28,9 +31,19 @@ class SecurityIntegrationTest {
     @Value("${local.server.port}")
     private int port;
 
+        @Autowired
+        private TorrentRecordRepository torrentRecordRepository;
+
     @Test
     void healthIsPublicButTorrentApiRequiresResearchUserAuthentication()
             throws Exception {
+        String ownedHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        torrentRecordRepository.saveAndFlush(new TorrentRecord(
+                ownedHash,
+                "magnet:?xt=urn:btih:" + ownedHash,
+                "alice-downloads",
+                "test-research-user"));
+
         HttpClient client = HttpClient.newHttpClient();
         HttpResponse<String> health = client.send(
                 getRequest("/api/health", null),
@@ -50,6 +63,15 @@ class SecurityIntegrationTest {
         HttpResponse<String> secondUserStatus = client.send(
                 getRequest("/api/torrent/status", secondCredentials),
                 HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> ownerTorrentList = client.send(
+                getRequest("/api/torrents", basicCredentials),
+                HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> otherUsersTorrent = client.send(
+                getRequest("/api/torrents/" + ownedHash, secondCredentials),
+                HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> secondUserTorrentList = client.send(
+                getRequest("/api/torrents", secondCredentials),
+                HttpResponse.BodyHandlers.ofString());
         HttpResponse<String> firstSubmission = client.send(
                 postSubmission(basicCredentials),
                 HttpResponse.BodyHandlers.ofString());
@@ -64,6 +86,9 @@ class SecurityIntegrationTest {
         assertEquals(401, unauthenticated.statusCode());
         assertEquals(200, authenticated.statusCode());
         assertEquals(200, secondUserStatus.statusCode());
+        assertTrue(ownerTorrentList.body().contains("\"count\":1"));
+        assertEquals(404, otherUsersTorrent.statusCode());
+        assertTrue(secondUserTorrentList.body().contains("\"count\":0"));
         assertEquals(400, firstSubmission.statusCode());
         assertEquals(400, secondSubmission.statusCode());
         assertEquals(429, rateLimitedSubmission.statusCode());

@@ -264,7 +264,7 @@ The download directory can be changed with the `research-network.download-dir` p
 
 `GET /api/health` is public. All other `/api/**` routes require HTTP Basic authentication with the `RESEARCH_USER` role. Configure a username and password through `RESEARCH_NETWORK_USERNAME` and `RESEARCH_NETWORK_PASSWORD`; the application fails at startup if either value is missing. Do not commit credentials. Use TLS whenever credentials travel over an untrusted network.
 
-The primary account uses `RESEARCH_NETWORK_USERNAME` and `RESEARCH_NETWORK_PASSWORD`. Additional accounts can be provisioned through configuration keys such as `research-network.security.users[alice]`, with passwords supplied by deployment configuration or a secret manager. Accounts are held in memory; there is no public registration endpoint or persistent user table. Per-torrent ownership checks are the next security milestone. Torrent submissions are limited per authenticated username using a fixed window; defaults are 10 submissions per 60 seconds. Exceeding the limit returns HTTP `429 Too Many Requests` and a `Retry-After` header. Configure `RESEARCH_NETWORK_MAX_SUBMISSIONS_PER_WINDOW` and `RESEARCH_NETWORK_RATE_LIMIT_WINDOW_SECONDS` to adjust the limit. The in-memory limiter resets on application restart and is not shared across instances.
+The primary account uses `RESEARCH_NETWORK_USERNAME` and `RESEARCH_NETWORK_PASSWORD`. Additional accounts can be provisioned through configuration keys such as `research-network.security.users[alice]`, with passwords supplied by deployment configuration or a secret manager. Accounts are held in memory; there is no public registration endpoint or persistent user table. Each torrent record is associated with its creating username; list/detail and lifecycle operations are owner-scoped. Legacy ownerless rows are assigned to the primary account during startup recovery. Torrent submissions are limited per authenticated username using a fixed window; defaults are 10 submissions per 60 seconds. Exceeding the limit returns HTTP `429 Too Many Requests` and a `Retry-After` header. Configure `RESEARCH_NETWORK_MAX_SUBMISSIONS_PER_WINDOW` and `RESEARCH_NETWORK_RATE_LIMIT_WINDOW_SECONDS` to adjust the limit. The in-memory limiter resets on application restart and is not shared across instances.
 
 ## Requirements
 
@@ -378,26 +378,29 @@ The application must not mark a torrent completed solely because a database row 
 - HTTP Basic protects torrent endpoints; `/api/health` remains public.
 - Additional named accounts can be provisioned through configuration and authenticate independently.
 - Authenticated torrent submissions are rate limited with configurable per-user fixed windows and HTTP 429 responses.
+- Torrent records store an owner; list/detail/pause/resume/remove only operate on that owner's records.
+- Legacy ownerless records are assigned to the configured primary account during startup recovery.
 - Large ISO files under `research-downloads/` are excluded from Git; small metadata fixtures required by tests remain included.
 - Security integration coverage verifies anonymous rejection and authenticated access.
 - Security integration coverage verifies allowed submissions and 429 on the first request above the configured limit.
-- Full Maven suite: 18 tests passing, 0 failures, 0 errors (2026-12-04).
+- Security integration coverage verifies cross-account 404 responses and owner-filtered lists.
+- Full Maven suite: 20 tests passing, 0 failures, 0 errors (2026-12-04).
 
 ### Remaining Work
 
 The following items should be completed before treating the service as production-ready:
 
-1. Associate torrents with an owner and enforce ownership for detail, listing, pause, resume, and removal.
-2. Make native dependency handling portable for Linux and macOS, or document Windows as an explicit deployment requirement.
-3. Move runtime settings and database credentials into production-safe environment-specific configuration.
-4. Add storage limits and download cleanup or retention policies.
-5. Add API documentation, such as OpenAPI/Swagger, and a client-facing usage guide.
-6. Build the planned research-sharing layer with catalogue metadata, search, tags, ownership, permissions, and provenance after recovery is dependable.
+1. Make native dependency handling portable for Linux and macOS, or document Windows as an explicit deployment requirement.
+2. Move runtime settings and database credentials into production-safe environment-specific configuration.
+3. Add storage limits and download cleanup or retention policies.
+4. Add API documentation, such as OpenAPI/Swagger, and a client-facing usage guide.
+5. Build the planned research-sharing layer with catalogue metadata, search, tags, ownership, permissions, and provenance after recovery is dependable.
 
 ## Known Limitations
 
 - The current native dependency configuration is Windows-specific.
-- The service currently uses one shared Basic-auth account; per-user accounts and per-torrent ownership are not implemented.
+- Accounts are provisioned in memory; self-service registration and durable account storage are not implemented.
+- Legacy ownerless records are assigned to the configured primary account at startup; review this migration policy before adding independent users to an existing deployment.
 - Rate limits are in-memory fixed windows and reset on process restart; they are not coordinated across multiple application instances.
 - Downloaded files are retained after a torrent is removed.
 - The accepted magnet-link parser is intentionally narrow.
@@ -408,11 +411,10 @@ The following items should be completed before treating the service as productio
 
 ## Next Recommended Milestone
 
-The next milestone should focus on per-torrent ownership:
+The next milestone should focus on native platform support:
 
-1. Introduce user identity and associate torrents with an owner.
-2. Enforce owner checks on torrent detail, pause, resume, and removal operations.
-3. Keep credentials and future signing/secrets outside source control.
+1. Support platform-specific libtorrent native artifacts for Linux and macOS, or explicitly constrain and document deployment to Windows.
+2. Keep the existing Windows build and tests working while adding platform selection.
 
 Once that milestone is complete, the service will have a clearer API contract and enough automated coverage to support adding a UI, broader platform support, production persistence, and the research catalogue.
 

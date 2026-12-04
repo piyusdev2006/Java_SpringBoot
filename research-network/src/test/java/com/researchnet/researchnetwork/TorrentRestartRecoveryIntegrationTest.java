@@ -37,7 +37,8 @@ class TorrentRestartRecoveryIntegrationTest {
             repository.saveAndFlush(new TorrentRecord(
                     INFO_HASH,
                     MAGNET_LINK,
-                    downloadPath.toAbsolutePath().toString()));
+                    downloadPath.toAbsolutePath().toString(),
+                    "test-research-user"));
 
             assertTrue(repository.existsById(INFO_HASH));
         }
@@ -52,6 +53,9 @@ class TorrentRestartRecoveryIntegrationTest {
             assertEquals(MAGNET_LINK, repository.findById(INFO_HASH)
                     .orElseThrow()
                     .getMagnetLink());
+            assertEquals("test-research-user", repository.findById(INFO_HASH)
+                    .orElseThrow()
+                    .getOwnerUsername());
             assertTrue(engineManager.isTorrentActive(INFO_HASH));
         }
     }

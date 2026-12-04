@@ -64,9 +64,13 @@ public class SecurityConfig {
                 securityUsersProperties.getUsers());
         String primaryUsername = securityUsersProperties.getUsername();
         String primaryPassword = securityUsersProperties.getPassword();
-        if (!primaryUsername.isBlank() && !primaryPassword.isBlank()) {
-            users.putIfAbsent(primaryUsername, primaryPassword);
+                if (primaryUsername.isBlank() || primaryPassword.isBlank()) {
+                        throw new IllegalStateException(
+                                        "Set RESEARCH_NETWORK_USERNAME and RESEARCH_NETWORK_PASSWORD "
+                                                        + "for the primary research account"
+                        );
         }
+                users.putIfAbsent(primaryUsername, primaryPassword);
 
         if (users.isEmpty() || users.entrySet().stream().anyMatch(
                 entry -> entry.getKey().isBlank() || entry.getValue().isBlank())) {
