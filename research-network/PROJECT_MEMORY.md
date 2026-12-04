@@ -108,24 +108,24 @@ Key classes:
 - True two-context restart test using temporary file-backed H2 and local torrent metadata
 - Dedicated not-found exception and HTTP 404 responses for unknown torrent lookup and lifecycle operations
 - Dedicated conflict exception and HTTP 409 for duplicate torrent registration
+- Structured HTTP 400 response for bean-validation failures with per-field messages
 - Maven test suite currently uses sixteen tests
 
 ## Current Remaining Work
 
 Implement one item at a time, in this order unless the live code proves a higher-priority blocker:
 
-1. Add a consistent custom bean-validation response for `@Valid` request bodies.
-2. Decide and implement support for additional magnet-link formats, including base32 BTIH and parameter variations.
-3. Replace `System.out` and `System.err` with structured logging.
-4. Add authentication and authorization before exposing the API beyond a trusted local environment.
-5. Add rate limiting and torrent ownership for multi-user operation.
-6. Make native dependency handling portable for Linux and macOS or clearly document Windows-only deployment.
-7. Move runtime settings into environment-specific configuration.
-8. Add database credentials and production persistence configuration.
-9. Add storage limits and download cleanup/retention policies.
-10. Add OpenAPI/Swagger documentation.
-11. Build the research catalogue and discovery layer.
-12. Add users, permissions, tags/categories, ownership, provenance, search, and collaboration workflows.
+1. Decide and implement support for additional magnet-link formats, including base32 BTIH and parameter variations.
+2. Replace `System.out` and `System.err` with structured logging.
+3. Add authentication and authorization before exposing the API beyond a trusted local environment.
+4. Add rate limiting and torrent ownership for multi-user operation.
+5. Make native dependency handling portable for Linux and macOS or clearly document Windows-only deployment.
+6. Move runtime settings into environment-specific configuration.
+7. Add database credentials and production persistence configuration.
+8. Add storage limits and download cleanup/retention policies.
+9. Add OpenAPI/Swagger documentation.
+10. Build the research catalogue and discovery layer.
+11. Add users, permissions, tags/categories, ownership, provenance, search, and collaboration workflows.
 
 ## Known Limitations
 
@@ -134,7 +134,7 @@ Implement one item at a time, in this order unless the live code proves a higher
 - The magnet parser is intentionally limited to 40-character hexadecimal BTIH hashes.
 - The API has no authentication or authorization.
 - Malformed hashes are `400`; unknown registered-resource hashes are `404`; an inactive handle for a still-registered record may still surface as `400` from the engine manager.
-- Bean-validation failures currently return HTTP 400 through Spring MVC defaults; the response body is not yet standardized.
+- Bean-validation failures return HTTP 400 with `error`, `message`, and a `fieldErrors` map; unreadable JSON bodies still use Spring MVC's default error handling.
 - Downloaded files are retained after removal.
 - Runtime data and `target/` output should not be committed as source artifacts.
 - Do not infer torrent completion solely from database state or file existence; use libtorrent status and verification results.
@@ -201,7 +201,7 @@ If implementation is blocked:
 
 - Snapshot date: 2026-12-04
 - Last verified state: `./mvnw test` passed with 16 tests, 0 failures, and 0 errors
-- Current first remaining item: standardize bean-validation error responses for invalid request bodies
+- Current first remaining item: decide and test support for base32 BTIH and alternate valid magnet parameter layouts
 - Project vision: keep recovery trustworthy before adding the research catalogue and multi-user sharing layer
 
 ## File Updates Checklist

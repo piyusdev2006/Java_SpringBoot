@@ -4,13 +4,36 @@ import com.researchnet.researchnetwork.exception.TorrentNotFoundException;
 import com.researchnet.researchnetwork.exception.TorrentConflictException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+
+        @ExceptionHandler(MethodArgumentNotValidException.class)
+        public ResponseEntity<Map<String, Object>> handleValidationError(
+                        MethodArgumentNotValidException exception) {
+                Map<String, String> fieldErrors = new LinkedHashMap<>();
+                for (FieldError fieldError : exception.getBindingResult().getFieldErrors()) {
+                        fieldErrors.merge(
+                                        fieldError.getField(),
+                                        fieldError.getDefaultMessage(),
+                                        (existing, next) -> existing + "; " + next
+                        );
+                }
+
+                Map<String, Object> body = new LinkedHashMap<>();
+                body.put("error", "Bad Request");
+                body.put("message", "Request validation failed");
+                body.put("fieldErrors", fieldErrors);
+
+                return ResponseEntity.badRequest().body(body);
+        }
 
         @ExceptionHandler(TorrentConflictException.class)
         public ResponseEntity<Map<String, String>> handleTorrentConflict(

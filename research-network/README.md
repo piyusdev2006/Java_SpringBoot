@@ -355,6 +355,7 @@ The application must not mark a torrent completed solely because a database row 
 - Two-context restart integration test using temporary file-backed H2 and local torrent metadata.
 - Unknown torrent detail, pause, resume, and delete requests return HTTP 404.
 - Duplicate torrent registration returns HTTP 409 and does not issue another engine download.
+- Bean-validation failures return HTTP 400 with `error`, `message`, and field-keyed `fieldErrors`.
 - Large ISO files under `research-downloads/` are excluded from Git; small metadata fixtures required by tests remain included.
 - Full Maven suite: 16 tests passing, 0 failures, 0 errors (2026-12-04).
 
@@ -362,15 +363,14 @@ The application must not mark a torrent completed solely because a database row 
 
 The following items should be completed before treating the service as production-ready:
 
-1. Add consistent custom handling for bean-validation failures from `@Valid` request bodies.
-2. Decide whether to support additional valid magnet-link formats, including base32 BTIH values and parameter ordering variations.
-3. Replace `System.out` and `System.err` with structured application logging.
-4. Add authentication, authorization, rate limiting, and torrent ownership if the service will be exposed beyond a trusted local environment.
-5. Make native dependency handling portable for Linux and macOS, or document Windows as an explicit deployment requirement.
-6. Add configuration for ports, database credentials, storage limits, and lifecycle policies.
-7. Add download cleanup or retention policies if removed torrent data should not remain indefinitely.
-8. Add API documentation, such as OpenAPI/Swagger, and a client-facing usage guide.
-9. Build the planned research-sharing layer with catalogue metadata, search, tags, ownership, permissions, and provenance after recovery is dependable.
+1. Decide whether to support additional valid magnet-link formats, including base32 BTIH values and parameter ordering variations.
+2. Replace `System.out` and `System.err` with structured application logging.
+3. Add authentication, authorization, rate limiting, and torrent ownership if the service will be exposed beyond a trusted local environment.
+4. Make native dependency handling portable for Linux and macOS, or document Windows as an explicit deployment requirement.
+5. Add configuration for ports, database credentials, storage limits, and lifecycle policies.
+6. Add download cleanup or retention policies if removed torrent data should not remain indefinitely.
+7. Add API documentation, such as OpenAPI/Swagger, and a client-facing usage guide.
+8. Build the planned research-sharing layer with catalogue metadata, search, tags, ownership, permissions, and provenance after recovery is dependable.
 
 ## Known Limitations
 
@@ -378,15 +378,16 @@ The following items should be completed before treating the service as productio
 - The service does not authenticate callers.
 - Downloaded files are retained after a torrent is removed.
 - The accepted magnet-link parser is intentionally narrow.
+- Unreadable JSON bodies still use Spring MVC's default error response; only bean-validation failures have the standardized response shape.
 - The test suite has minimal behavioral coverage.
 - H2 and the default database credentials are not suitable for production deployment.
 - Runtime data and generated build output should not be committed as source artifacts.
 
 ## Next Recommended Milestone
 
-The next milestone should focus on a precise API error contract:
+The next milestone should focus on magnet-link compatibility:
 
-1. Standardize bean-validation error responses while preserving malformed input as `400`, unknown torrents as `404`, conflicts as `409`, and engine failures as `503`.
+1. Decide whether to support base32 BTIH and alternate valid parameter layouts, and add tests without changing the existing hexadecimal hash behavior.
 
 Once that milestone is complete, the service will have a clearer API contract and enough automated coverage to support adding a UI, broader platform support, production persistence, and the research catalogue.
 

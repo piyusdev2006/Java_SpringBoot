@@ -66,7 +66,12 @@ class TorrentControllerTest {
         mockMvc.perform(post("/api/torrents")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"magnetLink\":\" \"}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message")
+                        .value("Request validation failed"))
+                .andExpect(jsonPath("$.fieldErrors.magnetLink")
+                        .value("Magnet link is required"));
 
         verifyNoInteractions(torrentService);
     }
