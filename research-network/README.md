@@ -73,6 +73,7 @@ Configured download directory
 - BitTorrent session startup and clean shutdown.
 - DHT startup for peer discovery.
 - Automatic extraction of platform-specific native libtorrent libraries during the Maven build (Windows, Linux, macOS).
+- Environment-specific configuration via Spring profiles: base `application.properties`, `application-dev.properties` (development), `application-prod.properties` (production); sensitive values sourced from environment variables.
 - Configurable download directory.
 - File-backed H2 database for torrent registrations.
 
@@ -385,16 +386,16 @@ The application must not mark a torrent completed solely because a database row 
 - Security integration coverage verifies anonymous rejection and authenticated access.
 - Security integration coverage verifies allowed submissions and 429 on the first request above the configured limit.
 - Security integration coverage verifies cross-account 404 responses and owner-filtered lists.
-- Full Maven suite: 27 tests passing, 0 failures, 0 errors (2026-12-04).
+- Full Maven suite: 32 tests passing, 0 failures, 0 errors (2026-12-04).
 
 ### Remaining Work
 
 The following items should be completed before treating the service as production-ready:
 
-1. Move runtime settings and database credentials into production-safe environment-specific configuration.
-3. Add storage limits and download cleanup or retention policies.
-4. Add API documentation, such as OpenAPI/Swagger, and a client-facing usage guide.
-5. Build the planned research-sharing layer with catalogue metadata, search, tags, ownership, permissions, and provenance after recovery is dependable.
+1. Add database credentials and production persistence configuration.
+2. Add storage limits and download cleanup or retention policies.
+3. Add API documentation, such as OpenAPI/Swagger, and a client-facing usage guide.
+4. Build the planned research-sharing layer with catalogue metadata, search, tags, ownership, permissions, and provenance after recovery is dependable.
 
 ## Known Limitations
 
@@ -410,12 +411,12 @@ The following items should be completed before treating the service as productio
 
 ## Next Recommended Milestone
 
-The next milestone should focus on environment-specific configuration:
+The next milestone should focus on production persistence:
 
-1. Move runtime settings and database credentials into production-safe environment-specific configuration.
-2. Add database credentials and production persistence configuration.
+1. Add database credentials and production persistence configuration.
+2. Add storage limits and download cleanup or retention policies.
 
-Once that milestone is complete, the service will be ready for storage limits, OpenAPI documentation, and the research catalogue layer.
+Once that milestone is complete, the service will be ready for OpenAPI documentation and the research catalogue layer.
 
 ## Project Vision
 
