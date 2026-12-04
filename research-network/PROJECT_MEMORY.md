@@ -86,7 +86,8 @@ Key classes:
 - Health and torrent REST endpoints
 - libtorrent4j Windows native integration
 - Engine and DHT startup/shutdown
-- Magnet-link and 40-character hexadecimal BTIH validation
+- Magnet-link validation for 40-character hexadecimal and 32-character Base32 BTIH hashes
+- Case-insensitive BTIH parsing with `xt` accepted in different magnet query-parameter positions
 - Torrent download registration
 - Duplicate torrent registration protection
 - H2/JPA persistent torrent registry
@@ -115,23 +116,22 @@ Key classes:
 
 Implement one item at a time, in this order unless the live code proves a higher-priority blocker:
 
-1. Decide and implement support for additional magnet-link formats, including base32 BTIH and parameter variations.
-2. Replace `System.out` and `System.err` with structured logging.
-3. Add authentication and authorization before exposing the API beyond a trusted local environment.
-4. Add rate limiting and torrent ownership for multi-user operation.
-5. Make native dependency handling portable for Linux and macOS or clearly document Windows-only deployment.
-6. Move runtime settings into environment-specific configuration.
-7. Add database credentials and production persistence configuration.
-8. Add storage limits and download cleanup/retention policies.
-9. Add OpenAPI/Swagger documentation.
-10. Build the research catalogue and discovery layer.
-11. Add users, permissions, tags/categories, ownership, provenance, search, and collaboration workflows.
+1. Replace `System.out` and `System.err` with structured logging.
+2. Add authentication and authorization before exposing the API beyond a trusted local environment.
+3. Add rate limiting and torrent ownership for multi-user operation.
+4. Make native dependency handling portable for Linux and macOS or clearly document Windows-only deployment.
+5. Move runtime settings into environment-specific configuration.
+6. Add database credentials and production persistence configuration.
+7. Add storage limits and download cleanup/retention policies.
+8. Add OpenAPI/Swagger documentation.
+9. Build the research catalogue and discovery layer.
+10. Add users, permissions, tags/categories, ownership, provenance, search, and collaboration workflows.
 
 ## Known Limitations
 
 - The Windows native dependency is not cross-platform yet.
 - Runtime H2 is file-backed and may require recovery/backup handling.
-- The magnet parser is intentionally limited to 40-character hexadecimal BTIH hashes.
+- Magnet parsing supports hexadecimal and Base32 BTIH forms; magnet extensions beyond these formats remain unsupported.
 - The API has no authentication or authorization.
 - Malformed hashes are `400`; unknown registered-resource hashes are `404`; an inactive handle for a still-registered record may still surface as `400` from the engine manager.
 - Bean-validation failures return HTTP 400 with `error`, `message`, and a `fieldErrors` map; unreadable JSON bodies still use Spring MVC's default error handling.
@@ -200,8 +200,8 @@ If implementation is blocked:
 ## Session Snapshot
 
 - Snapshot date: 2026-12-04
-- Last verified state: `./mvnw test` passed with 16 tests, 0 failures, and 0 errors
-- Current first remaining item: decide and test support for base32 BTIH and alternate valid magnet parameter layouts
+- Last verified state: `./mvnw test` passed with 17 tests, 0 failures, and 0 errors
+- Current first remaining item: replace console output with structured application logging
 - Project vision: keep recovery trustworthy before adding the research catalogue and multi-user sharing layer
 
 ## File Updates Checklist

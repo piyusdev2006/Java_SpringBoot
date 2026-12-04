@@ -79,7 +79,7 @@ Configured download directory
 ### Torrent lifecycle
 
 - Submit a magnet link for download.
-- Validate that the request contains a magnet link and a 40-character hexadecimal BTIH info hash.
+- Validate magnet links containing either a 40-character hexadecimal or 32-character Base32 BTIH info hash; the `xt` parameter may appear in any query position.
 - Avoid registering the same info hash more than once.
 - Persist torrent metadata after accepting a new download.
 - Restore persisted torrent registrations during application startup.
@@ -262,7 +262,7 @@ The download directory can be changed with the `research-network.download-dir` p
 - Java 21 or a compatible newer Java runtime.
 - Maven Wrapper included in the repository.
 - Network access for resolving dependencies and for BitTorrent peer discovery/downloads.
-- A valid magnet link containing a 40-character hexadecimal BTIH info hash.
+- A valid magnet link containing a 40-character hexadecimal or 32-character Base32 BTIH info hash.
 
 ## Running the Application
 
@@ -355,22 +355,22 @@ The application must not mark a torrent completed solely because a database row 
 - Two-context restart integration test using temporary file-backed H2 and local torrent metadata.
 - Unknown torrent detail, pause, resume, and delete requests return HTTP 404.
 - Duplicate torrent registration returns HTTP 409 and does not issue another engine download.
+- Magnet links with Base32 BTIH are normalized to the same lowercase hexadecimal hash used for storage and status lookups.
 - Bean-validation failures return HTTP 400 with `error`, `message`, and field-keyed `fieldErrors`.
 - Large ISO files under `research-downloads/` are excluded from Git; small metadata fixtures required by tests remain included.
-- Full Maven suite: 16 tests passing, 0 failures, 0 errors (2026-12-04).
+- Full Maven suite: 17 tests passing, 0 failures, 0 errors (2026-12-04).
 
 ### Remaining Work
 
 The following items should be completed before treating the service as production-ready:
 
-1. Decide whether to support additional valid magnet-link formats, including base32 BTIH values and parameter ordering variations.
-2. Replace `System.out` and `System.err` with structured application logging.
-3. Add authentication, authorization, rate limiting, and torrent ownership if the service will be exposed beyond a trusted local environment.
-4. Make native dependency handling portable for Linux and macOS, or document Windows as an explicit deployment requirement.
-5. Add configuration for ports, database credentials, storage limits, and lifecycle policies.
-6. Add download cleanup or retention policies if removed torrent data should not remain indefinitely.
-7. Add API documentation, such as OpenAPI/Swagger, and a client-facing usage guide.
-8. Build the planned research-sharing layer with catalogue metadata, search, tags, ownership, permissions, and provenance after recovery is dependable.
+1. Replace `System.out` and `System.err` with structured application logging.
+2. Add authentication, authorization, rate limiting, and torrent ownership if the service will be exposed beyond a trusted local environment.
+3. Make native dependency handling portable for Linux and macOS, or document Windows as an explicit deployment requirement.
+4. Add configuration for ports, database credentials, storage limits, and lifecycle policies.
+5. Add download cleanup or retention policies if removed torrent data should not remain indefinitely.
+6. Add API documentation, such as OpenAPI/Swagger, and a client-facing usage guide.
+7. Build the planned research-sharing layer with catalogue metadata, search, tags, ownership, permissions, and provenance after recovery is dependable.
 
 ## Known Limitations
 
@@ -385,9 +385,11 @@ The following items should be completed before treating the service as productio
 
 ## Next Recommended Milestone
 
-The next milestone should focus on magnet-link compatibility:
+The next milestone should focus on structured application logging:
 
-1. Decide whether to support base32 BTIH and alternate valid parameter layouts, and add tests without changing the existing hexadecimal hash behavior.
+1. Replace direct console output in engine startup/shutdown and torrent recovery with structured logs.
+2. Keep operational context such as info hash and recovery failure reason in log fields/messages.
+3. Verify tests remain deterministic and do not depend on console text.
 
 Once that milestone is complete, the service will have a clearer API contract and enough automated coverage to support adding a UI, broader platform support, production persistence, and the research catalogue.
 

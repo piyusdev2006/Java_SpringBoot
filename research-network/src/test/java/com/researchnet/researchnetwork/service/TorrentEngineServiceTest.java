@@ -54,6 +54,24 @@ class TorrentEngineServiceTest {
     }
 
     @Test
+    void acceptsBase32BtihAfterOtherMagnetParameters() {
+        String base32Magnet = "magnet:?dn=research-file&xt=urn:btih:"
+                + "AERUKZ4JVPG66AJDIVTYTK6N54ASGRLH";
+        when(repository.findById(INFO_HASH)).thenReturn(Optional.empty());
+
+        var response = service.download(base32Magnet);
+
+        assertEquals(INFO_HASH, response.get("infoHash"));
+        verify(repository).findById(INFO_HASH);
+        verify(engineManager).download(
+                base32Magnet,
+                Path.of("target", "test-downloads")
+                        .toAbsolutePath()
+                        .normalize()
+                        .toFile());
+    }
+
+    @Test
     void duplicateMagnetDoesNotStartAnotherDownload() {
         TorrentRecord existing = new TorrentRecord(
                 INFO_HASH, MAGNET_LINK, "existing-downloads");

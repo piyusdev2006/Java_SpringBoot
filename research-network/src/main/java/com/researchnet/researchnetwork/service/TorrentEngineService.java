@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
 public class TorrentEngineService {
 
     private static final Pattern BTIH_PATTERN = Pattern.compile(
-            "(?:^|[?&])xt=urn:btih:([a-fA-F0-9]{40})(?:&|$)",
+            "(?:^|[?&])xt=urn:btih:([a-f0-9]{40}|[a-z2-7]{32})(?:&|$)",
             Pattern.CASE_INSENSITIVE
     );
 
@@ -95,11 +95,14 @@ public class TorrentEngineService {
 
         if (!matcher.find()) {
             throw new IllegalArgumentException(
-                    "A valid 40-character hexadecimal BTIH info hash is required"
+                "A valid hexadecimal or Base32 BTIH info hash is required"
             );
         }
 
-        String hash = matcher.group(1).toLowerCase();
+        String encodedHash = matcher.group(1);
+        String hash = encodedHash.length() == 32
+            ? decodeBase32InfoHash(encodedHash)
+            : encodedHash.toLowerCase();
 
         TorrentRecord existing = repository.findById(hash).orElse(null);
 
@@ -124,6 +127,30 @@ public class TorrentEngineService {
         response.put("statusUrl", "/api/torrents/" + hash);
 
         return response;
+    }
+
+    private String decodeBase32InfoHash(String encodedHash) {
+        String alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+        String hexAlphabet = "0123456789abcdef";
+        StringBuilder decodedHash = new StringBuilder(40);
+        int buffer = 0;
+        int bitsAvailable = 0;
+
+        for (int index = 0; index < encodedHash.length(); index++) {
+            int value = alphabet.indexOf(
+                    Character.toUpperCase(encodedHash.charAt(index)));
+            buffer = (buffer << 5) | value;
+            bitsAvailable += 5;
+
+            if (bitsAvailable >= 8) {
+                bitsAvailable -= 8;
+                int decodedByte = (buffer >> bitsAvailable) & 0xff;
+                decodedHash.append(hexAlphabet.charAt(decodedByte >>> 4));
+                decodedHash.append(hexAlphabet.charAt(decodedByte & 0x0f));
+            }
+        }
+
+        return decodedHash.toString();
     }
 
     public Map<String, Object> getStatus() {
