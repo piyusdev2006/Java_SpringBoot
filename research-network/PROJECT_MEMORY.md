@@ -111,28 +111,33 @@ Key classes:
 - Dedicated conflict exception and HTTP 409 for duplicate torrent registration
 - Structured HTTP 400 response for bean-validation failures with per-field messages
 - SLF4J logging for engine lifecycle and recovery events, including torrent info hash and exception details
-- Maven test suite currently uses sixteen tests
+- Stateless HTTP Basic authentication for `/api/**` except public health
+- Environment-provided single research-user credentials and role-based API access
+- HTTP integration test for public health, denied anonymous API access, and authenticated status access
+- Maven test suite currently uses eighteen tests
 
 ## Current Remaining Work
 
 Implement one item at a time, in this order unless the live code proves a higher-priority blocker:
 
-1. Add authentication and authorization before exposing the API beyond a trusted local environment.
-2. Add rate limiting and torrent ownership for multi-user operation.
-3. Make native dependency handling portable for Linux and macOS or clearly document Windows-only deployment.
-4. Move runtime settings into environment-specific configuration.
-5. Add database credentials and production persistence configuration.
-6. Add storage limits and download cleanup/retention policies.
-7. Add OpenAPI/Swagger documentation.
-8. Build the research catalogue and discovery layer.
-9. Add users, permissions, tags/categories, ownership, provenance, search, and collaboration workflows.
+1. Add rate limiting and torrent ownership for multi-user operation.
+2. Make native dependency handling portable for Linux and macOS or clearly document Windows-only deployment.
+3. Move runtime settings into environment-specific configuration.
+4. Add database credentials and production persistence configuration.
+5. Add storage limits and download cleanup/retention policies.
+6. Add OpenAPI/Swagger documentation.
+7. Build the research catalogue and discovery layer.
+8. Add users, permissions, tags/categories, ownership, provenance, search, and collaboration workflows.
 
 ## Known Limitations
 
 - The Windows native dependency is not cross-platform yet.
 - Runtime H2 is file-backed and may require recovery/backup handling.
 - Magnet parsing supports hexadecimal and Base32 BTIH forms; magnet extensions beyond these formats remain unsupported.
-- The API has no authentication or authorization.
+- Authentication is one shared in-memory Basic-auth user, not individual accounts or resource-level ownership.
+- Basic authentication must be used over TLS when exposed outside a trusted local environment.
+- API rate limiting and per-torrent authorization/ownership are not implemented.
+- Application startup intentionally fails when `RESEARCH_NETWORK_USERNAME` or `RESEARCH_NETWORK_PASSWORD` is missing.
 - Malformed hashes are `400`; unknown registered-resource hashes are `404`; an inactive handle for a still-registered record may still surface as `400` from the engine manager.
 - Bean-validation failures return HTTP 400 with `error`, `message`, and a `fieldErrors` map; unreadable JSON bodies still use Spring MVC's default error handling.
 - Downloaded files are retained after removal.
@@ -201,8 +206,8 @@ If implementation is blocked:
 ## Session Snapshot
 
 - Snapshot date: 2026-12-04
-- Last verified state: `./mvnw test` passed with 17 tests, 0 failures, and 0 errors
-- Current first remaining item: add authentication and authorization before exposing the API beyond a trusted local environment
+- Last verified state: `./mvnw test` passed with 18 tests, 0 failures, and 0 errors
+- Current first remaining item: add rate limiting and per-torrent ownership before multi-user use
 - Project vision: keep recovery trustworthy before adding the research catalogue and multi-user sharing layer
 
 ## File Updates Checklist

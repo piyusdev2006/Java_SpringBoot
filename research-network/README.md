@@ -252,9 +252,17 @@ research-network.download-dir=./research-downloads
 spring.datasource.url=jdbc:h2:file:./data/research-network-db
 spring.jpa.hibernate.ddl-auto=update
 spring.jpa.open-in-view=false
+research-network.security.username=${RESEARCH_NETWORK_USERNAME:}
+research-network.security.password=${RESEARCH_NETWORK_PASSWORD:}
 ```
 
 The download directory can be changed with the `research-network.download-dir` property. The database is currently persisted to a local H2 file using the default `sa` user with no password, which is appropriate only for local development.
+
+## API Security
+
+`GET /api/health` is public. All other `/api/**` routes require HTTP Basic authentication with the `RESEARCH_USER` role. Configure a username and password through `RESEARCH_NETWORK_USERNAME` and `RESEARCH_NETWORK_PASSWORD`; the application fails at startup if either value is missing. Do not commit credentials. Use TLS whenever credentials travel over an untrusted network.
+
+This is currently one shared account, not per-user identity or per-torrent ownership. Rate limiting and multi-user authorization remain future work.
 
 ## Requirements
 
@@ -278,8 +286,13 @@ After startup, verify the service with:
 
 ```powershell
 Invoke-RestMethod http://localhost:8080/api/health
-Invoke-RestMethod http://localhost:8080/api/torrent/status
+$credential = Get-Credential
+Invoke-RestMethod http://localhost:8080/api/torrent/status `
+  -Authentication Basic `
+  -Credential $credential
 ```
+
+Set `RESEARCH_NETWORK_USERNAME` and `RESEARCH_NETWORK_PASSWORD` in the process environment before starting the application.
 
 To submit a torrent from PowerShell:
 
@@ -358,17 +371,19 @@ The application must not mark a torrent completed solely because a database row 
 - Magnet links with Base32 BTIH are normalized to the same lowercase hexadecimal hash used for storage and status lookups.
 - Bean-validation failures return HTTP 400 with `error`, `message`, and field-keyed `fieldErrors`.
 - Engine lifecycle and torrent-recovery events use SLF4J logging; the standalone metadata inspector prints its CLI results to standard output.
+- HTTP Basic protects torrent endpoints; `/api/health` remains public.
 - Large ISO files under `research-downloads/` are excluded from Git; small metadata fixtures required by tests remain included.
-- Full Maven suite: 17 tests passing, 0 failures, 0 errors (2026-12-04).
+- Security integration coverage verifies anonymous rejection and authenticated access.
+- Full Maven suite: 18 tests passing, 0 failures, 0 errors (2026-12-04).
 
 ### Remaining Work
 
 The following items should be completed before treating the service as production-ready:
 
-1. Add authentication, authorization, rate limiting, and torrent ownership if the service will be exposed beyond a trusted local environment.
+1. Add rate limiting and per-torrent ownership for multi-user use.
 2. Make native dependency handling portable for Linux and macOS, or document Windows as an explicit deployment requirement.
-3. Add configuration for ports, database credentials, storage limits, and lifecycle policies.
-4. Add download cleanup or retention policies if removed torrent data should not remain indefinitely.
+3. Move runtime settings and database credentials into production-safe environment-specific configuration.
+4. Add storage limits and download cleanup or retention policies.
 5. Add API documentation, such as OpenAPI/Swagger, and a client-facing usage guide.
 6. Build the planned research-sharing layer with catalogue metadata, search, tags, ownership, permissions, and provenance after recovery is dependable.
 
@@ -385,11 +400,11 @@ The following items should be completed before treating the service as productio
 
 ## Next Recommended Milestone
 
-The next milestone should focus on API access control:
+The next milestone should focus on multi-user access controls:
 
-1. Define whether this local service will be single-user or multi-user.
-2. Add authentication and authorization before exposing torrent operations beyond a trusted local environment.
-3. Protect secrets and add tests for allowed and denied access.
+1. Add rate limiting for torrent submissions and lifecycle operations.
+2. Introduce user identity and per-torrent ownership/authorization rather than a shared account.
+3. Keep credentials and future signing/secrets outside source control.
 
 Once that milestone is complete, the service will have a clearer API contract and enough automated coverage to support adding a UI, broader platform support, production persistence, and the research catalogue.
 

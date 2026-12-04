@@ -73,6 +73,8 @@ class TorrentRestartRecoveryIntegrationTest {
                         "--spring.jpa.hibernate.ddl-auto=update",
                         "--spring.jpa.open-in-view=false",
                         "--spring.main.banner-mode=off",
+                        "--research-network.security.username=test-research-user",
+                        "--research-network.security.password=test-only-password",
                         "--research-network.download-dir=" + downloadPath,
                         "--research-network.torrent-file=" + torrentFile);
     }
