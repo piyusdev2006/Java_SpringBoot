@@ -357,6 +357,7 @@ The application must not mark a torrent completed solely because a database row 
 - Duplicate torrent registration returns HTTP 409 and does not issue another engine download.
 - Magnet links with Base32 BTIH are normalized to the same lowercase hexadecimal hash used for storage and status lookups.
 - Bean-validation failures return HTTP 400 with `error`, `message`, and field-keyed `fieldErrors`.
+- Engine lifecycle and torrent-recovery events use SLF4J logging; the standalone metadata inspector prints its CLI results to standard output.
 - Large ISO files under `research-downloads/` are excluded from Git; small metadata fixtures required by tests remain included.
 - Full Maven suite: 17 tests passing, 0 failures, 0 errors (2026-12-04).
 
@@ -364,13 +365,12 @@ The application must not mark a torrent completed solely because a database row 
 
 The following items should be completed before treating the service as production-ready:
 
-1. Replace `System.out` and `System.err` with structured application logging.
-2. Add authentication, authorization, rate limiting, and torrent ownership if the service will be exposed beyond a trusted local environment.
-3. Make native dependency handling portable for Linux and macOS, or document Windows as an explicit deployment requirement.
-4. Add configuration for ports, database credentials, storage limits, and lifecycle policies.
-5. Add download cleanup or retention policies if removed torrent data should not remain indefinitely.
-6. Add API documentation, such as OpenAPI/Swagger, and a client-facing usage guide.
-7. Build the planned research-sharing layer with catalogue metadata, search, tags, ownership, permissions, and provenance after recovery is dependable.
+1. Add authentication, authorization, rate limiting, and torrent ownership if the service will be exposed beyond a trusted local environment.
+2. Make native dependency handling portable for Linux and macOS, or document Windows as an explicit deployment requirement.
+3. Add configuration for ports, database credentials, storage limits, and lifecycle policies.
+4. Add download cleanup or retention policies if removed torrent data should not remain indefinitely.
+5. Add API documentation, such as OpenAPI/Swagger, and a client-facing usage guide.
+6. Build the planned research-sharing layer with catalogue metadata, search, tags, ownership, permissions, and provenance after recovery is dependable.
 
 ## Known Limitations
 
@@ -385,11 +385,11 @@ The following items should be completed before treating the service as productio
 
 ## Next Recommended Milestone
 
-The next milestone should focus on structured application logging:
+The next milestone should focus on API access control:
 
-1. Replace direct console output in engine startup/shutdown and torrent recovery with structured logs.
-2. Keep operational context such as info hash and recovery failure reason in log fields/messages.
-3. Verify tests remain deterministic and do not depend on console text.
+1. Define whether this local service will be single-user or multi-user.
+2. Add authentication and authorization before exposing torrent operations beyond a trusted local environment.
+3. Protect secrets and add tests for allowed and denied access.
 
 Once that milestone is complete, the service will have a clearer API contract and enough automated coverage to support adding a UI, broader platform support, production persistence, and the research catalogue.
 

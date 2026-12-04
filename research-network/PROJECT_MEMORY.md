@@ -110,22 +110,22 @@ Key classes:
 - Dedicated not-found exception and HTTP 404 responses for unknown torrent lookup and lifecycle operations
 - Dedicated conflict exception and HTTP 409 for duplicate torrent registration
 - Structured HTTP 400 response for bean-validation failures with per-field messages
+- SLF4J logging for engine lifecycle and recovery events, including torrent info hash and exception details
 - Maven test suite currently uses sixteen tests
 
 ## Current Remaining Work
 
 Implement one item at a time, in this order unless the live code proves a higher-priority blocker:
 
-1. Replace `System.out` and `System.err` with structured logging.
-2. Add authentication and authorization before exposing the API beyond a trusted local environment.
-3. Add rate limiting and torrent ownership for multi-user operation.
-4. Make native dependency handling portable for Linux and macOS or clearly document Windows-only deployment.
-5. Move runtime settings into environment-specific configuration.
-6. Add database credentials and production persistence configuration.
-7. Add storage limits and download cleanup/retention policies.
-8. Add OpenAPI/Swagger documentation.
-9. Build the research catalogue and discovery layer.
-10. Add users, permissions, tags/categories, ownership, provenance, search, and collaboration workflows.
+1. Add authentication and authorization before exposing the API beyond a trusted local environment.
+2. Add rate limiting and torrent ownership for multi-user operation.
+3. Make native dependency handling portable for Linux and macOS or clearly document Windows-only deployment.
+4. Move runtime settings into environment-specific configuration.
+5. Add database credentials and production persistence configuration.
+6. Add storage limits and download cleanup/retention policies.
+7. Add OpenAPI/Swagger documentation.
+8. Build the research catalogue and discovery layer.
+9. Add users, permissions, tags/categories, ownership, provenance, search, and collaboration workflows.
 
 ## Known Limitations
 
@@ -138,6 +138,7 @@ Implement one item at a time, in this order unless the live code proves a higher
 - Downloaded files are retained after removal.
 - Runtime data and `target/` output should not be committed as source artifacts.
 - Do not infer torrent completion solely from database state or file existence; use libtorrent status and verification results.
+- The standalone `TorrentFileInspector` remains a console CLI; application lifecycle and recovery use SLF4J.
 
 ## Runtime Configuration
 
@@ -201,7 +202,7 @@ If implementation is blocked:
 
 - Snapshot date: 2026-12-04
 - Last verified state: `./mvnw test` passed with 17 tests, 0 failures, and 0 errors
-- Current first remaining item: replace console output with structured application logging
+- Current first remaining item: add authentication and authorization before exposing the API beyond a trusted local environment
 - Project vision: keep recovery trustworthy before adding the research catalogue and multi-user sharing layer
 
 ## File Updates Checklist

@@ -9,6 +9,8 @@ import org.libtorrent4j.TorrentHandle;
 import org.libtorrent4j.TorrentInfo;
 import org.libtorrent4j.TorrentStatus;
 import org.libtorrent4j.swig.torrent_flags_t;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.io.File;
@@ -18,6 +20,9 @@ import java.util.Map;
 @Component
 public class TorrentEngineManager {
 
+    private static final Logger logger =
+            LoggerFactory.getLogger(TorrentEngineManager.class);
+
     private final SessionManager sessionManager = new SessionManager();
 
     @PostConstruct
@@ -25,9 +30,7 @@ public class TorrentEngineManager {
         sessionManager.start();
         sessionManager.startDht();
 
-        System.out.println(
-                "BitTorrent engine started: " + sessionManager.isRunning()
-        );
+        logger.info("BitTorrent engine started: {}", sessionManager.isRunning());
     }
 
     public void download(String magnetLink, File saveDirectory) {
@@ -211,6 +214,6 @@ public class TorrentEngineManager {
             sessionManager.stop();
         }
 
-        System.out.println("BitTorrent engine stopped.");
+        logger.info("BitTorrent engine stopped");
     }
 }

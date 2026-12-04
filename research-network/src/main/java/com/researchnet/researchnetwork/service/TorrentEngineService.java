@@ -8,6 +8,8 @@ import com.researchnet.researchnetwork.exception.TorrentNotFoundException;
 import com.researchnet.researchnetwork.repository.TorrentRecordRepository;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.nio.file.Path;
@@ -19,6 +21,9 @@ import java.util.regex.Pattern;
 
 @Service
 public class TorrentEngineService {
+
+    private static final Logger logger =
+            LoggerFactory.getLogger(TorrentEngineService.class);
 
     private static final Pattern BTIH_PATTERN = Pattern.compile(
             "(?:^|[?&])xt=urn:btih:([a-f0-9]{40}|[a-z2-7]{32})(?:&|$)",
@@ -69,15 +74,12 @@ public class TorrentEngineService {
                 engineManager.download(record.getMagnetLink(), saveDirectory);
             }
 
-                System.out.println(
-                        "Restored torrent: " + record.getInfoHash()
-                );
+                logger.info("Restored torrent {}", record.getInfoHash());
             } catch (RuntimeException exception) {
-                System.err.println(
-                        "Could not restore torrent "
-                                + record.getInfoHash()
-                                + ": "
-                                + exception.getMessage()
+                logger.error(
+                    "Could not restore torrent {}",
+                    record.getInfoHash(),
+                    exception
                 );
             }
         }
