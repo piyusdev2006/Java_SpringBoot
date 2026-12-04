@@ -7,6 +7,7 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -20,7 +21,12 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain apiSecurityFilterChain(HttpSecurity http)
+    SecurityFilterChain apiSecurityFilterChain(
+            HttpSecurity http,
+            @Value("${research-network.security.rate-limit.max-submissions-per-window:10}")
+            int maximumSubmissions,
+            @Value("${research-network.security.rate-limit.window-seconds:60}")
+            long windowSeconds)
             throws Exception {
         return http
                 .csrf(csrf -> csrf.disable())
@@ -31,6 +37,11 @@ public class SecurityConfig {
                         .requestMatchers("/api/**").hasRole("RESEARCH_USER")
                         .anyRequest().permitAll())
                 .httpBasic(Customizer.withDefaults())
+                .addFilterAfter(
+                        new TorrentSubmissionRateLimitFilter(
+                                maximumSubmissions,
+                                windowSeconds),
+                        BasicAuthenticationFilter.class)
                 .build();
     }
 

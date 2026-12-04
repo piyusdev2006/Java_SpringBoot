@@ -13,12 +13,14 @@ import java.util.Base64;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
                 "spring.datasource.url=jdbc:h2:mem:research-network-security-test",
-                "research-network.torrent-file="
+                "research-network.torrent-file=",
+                "research-network.security.rate-limit.max-submissions-per-window=2"
         })
 class SecurityIntegrationTest {
 
@@ -41,10 +43,31 @@ class SecurityIntegrationTest {
         HttpResponse<String> authenticated = client.send(
                 getRequest("/api/torrent/status", basicCredentials),
                 HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> firstSubmission = client.send(
+                postSubmission(basicCredentials),
+                HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> secondSubmission = client.send(
+                postSubmission(basicCredentials),
+                HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> rateLimitedSubmission = client.send(
+                postSubmission(basicCredentials),
+                HttpResponse.BodyHandlers.ofString());
 
         assertEquals(200, health.statusCode());
         assertEquals(401, unauthenticated.statusCode());
         assertEquals(200, authenticated.statusCode());
+        assertEquals(400, firstSubmission.statusCode());
+        assertEquals(400, secondSubmission.statusCode());
+        assertEquals(429, rateLimitedSubmission.statusCode());
+        assertTrue(rateLimitedSubmission.headers()
+                .firstValue("Content-Type")
+                .orElseThrow()
+                .contains("application/json"));
+        assertTrue(rateLimitedSubmission.headers()
+                .firstValue("Retry-After")
+                .isPresent());
+        assertTrue(rateLimitedSubmission.body()
+                .contains("Torrent submission limit exceeded"));
     }
 
     private HttpRequest getRequest(String path, String basicCredentials) {
@@ -56,4 +79,14 @@ class SecurityIntegrationTest {
         }
         return request.build();
     }
+
+        private HttpRequest postSubmission(String basicCredentials) {
+                return HttpRequest.newBuilder()
+                                .uri(URI.create("http://localhost:" + port + "/api/torrents"))
+                                .header("Authorization", "Basic " + basicCredentials)
+                                .header("Content-Type", "application/json")
+                                .POST(HttpRequest.BodyPublishers.ofString(
+                                                "{\"magnetLink\":\" \"}"))
+                                .build();
+        }
 }

@@ -114,13 +114,15 @@ Key classes:
 - Stateless HTTP Basic authentication for `/api/**` except public health
 - Environment-provided single research-user credentials and role-based API access
 - HTTP integration test for public health, denied anonymous API access, and authenticated status access
+- Configurable fixed-window limit for torrent submissions per authenticated principal, with HTTP 429 and `Retry-After`
+- Integration coverage for requests within and beyond the configured submission limit
 - Maven test suite currently uses eighteen tests
 
 ## Current Remaining Work
 
 Implement one item at a time, in this order unless the live code proves a higher-priority blocker:
 
-1. Add rate limiting and torrent ownership for multi-user operation.
+1. Add per-torrent ownership/authorization before supporting multiple accounts.
 2. Make native dependency handling portable for Linux and macOS or clearly document Windows-only deployment.
 3. Move runtime settings into environment-specific configuration.
 4. Add database credentials and production persistence configuration.
@@ -136,7 +138,8 @@ Implement one item at a time, in this order unless the live code proves a higher
 - Magnet parsing supports hexadecimal and Base32 BTIH forms; magnet extensions beyond these formats remain unsupported.
 - Authentication is one shared in-memory Basic-auth user, not individual accounts or resource-level ownership.
 - Basic authentication must be used over TLS when exposed outside a trusted local environment.
-- API rate limiting and per-torrent authorization/ownership are not implemented.
+- The submission limiter is in-memory and fixed-window; it resets on restart and is not shared across instances.
+- Per-torrent ownership and authorization are not implemented.
 - Application startup intentionally fails when `RESEARCH_NETWORK_USERNAME` or `RESEARCH_NETWORK_PASSWORD` is missing.
 - Malformed hashes are `400`; unknown registered-resource hashes are `404`; an inactive handle for a still-registered record may still surface as `400` from the engine manager.
 - Bean-validation failures return HTTP 400 with `error`, `message`, and a `fieldErrors` map; unreadable JSON bodies still use Spring MVC's default error handling.
@@ -207,7 +210,7 @@ If implementation is blocked:
 
 - Snapshot date: 2026-12-04
 - Last verified state: `./mvnw test` passed with 18 tests, 0 failures, and 0 errors
-- Current first remaining item: add rate limiting and per-torrent ownership before multi-user use
+- Current first remaining item: add per-torrent ownership/authorization before introducing multiple accounts
 - Project vision: keep recovery trustworthy before adding the research catalogue and multi-user sharing layer
 
 ## File Updates Checklist

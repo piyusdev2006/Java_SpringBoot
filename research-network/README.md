@@ -254,6 +254,8 @@ spring.jpa.hibernate.ddl-auto=update
 spring.jpa.open-in-view=false
 research-network.security.username=${RESEARCH_NETWORK_USERNAME:}
 research-network.security.password=${RESEARCH_NETWORK_PASSWORD:}
+research-network.security.rate-limit.max-submissions-per-window=${RESEARCH_NETWORK_MAX_SUBMISSIONS_PER_WINDOW:10}
+research-network.security.rate-limit.window-seconds=${RESEARCH_NETWORK_RATE_LIMIT_WINDOW_SECONDS:60}
 ```
 
 The download directory can be changed with the `research-network.download-dir` property. The database is currently persisted to a local H2 file using the default `sa` user with no password, which is appropriate only for local development.
@@ -262,7 +264,7 @@ The download directory can be changed with the `research-network.download-dir` p
 
 `GET /api/health` is public. All other `/api/**` routes require HTTP Basic authentication with the `RESEARCH_USER` role. Configure a username and password through `RESEARCH_NETWORK_USERNAME` and `RESEARCH_NETWORK_PASSWORD`; the application fails at startup if either value is missing. Do not commit credentials. Use TLS whenever credentials travel over an untrusted network.
 
-This is currently one shared account, not per-user identity or per-torrent ownership. Rate limiting and multi-user authorization remain future work.
+This is currently one shared account, not per-user identity or per-torrent ownership. Torrent submissions are limited per authenticated username using a fixed window; defaults are 10 submissions per 60 seconds. Exceeding the limit returns HTTP `429 Too Many Requests` and a `Retry-After` header. Configure `RESEARCH_NETWORK_MAX_SUBMISSIONS_PER_WINDOW` and `RESEARCH_NETWORK_RATE_LIMIT_WINDOW_SECONDS` to adjust the limit. The in-memory limiter resets on application restart and is not shared across instances.
 
 ## Requirements
 
@@ -305,6 +307,8 @@ Invoke-RestMethod `
     -Method Post `
     -Uri http://localhost:8080/api/torrents `
     -ContentType 'application/json' `
+  -Authentication Basic `
+  -Credential $credential `
     -Body $body
 ```
 
@@ -372,15 +376,17 @@ The application must not mark a torrent completed solely because a database row 
 - Bean-validation failures return HTTP 400 with `error`, `message`, and field-keyed `fieldErrors`.
 - Engine lifecycle and torrent-recovery events use SLF4J logging; the standalone metadata inspector prints its CLI results to standard output.
 - HTTP Basic protects torrent endpoints; `/api/health` remains public.
+- Authenticated torrent submissions are rate limited with configurable per-user fixed windows and HTTP 429 responses.
 - Large ISO files under `research-downloads/` are excluded from Git; small metadata fixtures required by tests remain included.
 - Security integration coverage verifies anonymous rejection and authenticated access.
+- Security integration coverage verifies allowed submissions and 429 on the first request above the configured limit.
 - Full Maven suite: 18 tests passing, 0 failures, 0 errors (2026-12-04).
 
 ### Remaining Work
 
 The following items should be completed before treating the service as production-ready:
 
-1. Add rate limiting and per-torrent ownership for multi-user use.
+1. Add per-torrent ownership and authorization before supporting multiple accounts.
 2. Make native dependency handling portable for Linux and macOS, or document Windows as an explicit deployment requirement.
 3. Move runtime settings and database credentials into production-safe environment-specific configuration.
 4. Add storage limits and download cleanup or retention policies.
@@ -390,7 +396,8 @@ The following items should be completed before treating the service as productio
 ## Known Limitations
 
 - The current native dependency configuration is Windows-specific.
-- The service does not authenticate callers.
+- The service currently uses one shared Basic-auth account; per-user accounts and per-torrent ownership are not implemented.
+- Rate limits are in-memory fixed windows and reset on process restart; they are not coordinated across multiple application instances.
 - Downloaded files are retained after a torrent is removed.
 - The accepted magnet-link parser is intentionally narrow.
 - Unreadable JSON bodies still use Spring MVC's default error response; only bean-validation failures have the standardized response shape.
@@ -400,10 +407,10 @@ The following items should be completed before treating the service as productio
 
 ## Next Recommended Milestone
 
-The next milestone should focus on multi-user access controls:
+The next milestone should focus on per-torrent ownership:
 
-1. Add rate limiting for torrent submissions and lifecycle operations.
-2. Introduce user identity and per-torrent ownership/authorization rather than a shared account.
+1. Introduce user identity and associate torrents with an owner.
+2. Enforce owner checks on torrent detail, pause, resume, and removal operations.
 3. Keep credentials and future signing/secrets outside source control.
 
 Once that milestone is complete, the service will have a clearer API contract and enough automated coverage to support adding a UI, broader platform support, production persistence, and the research catalogue.
