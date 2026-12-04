@@ -1,0 +1,221 @@
+
+package com.researchnet.researchnetwork.service;
+
+import com.researchnet.researchnetwork.engine.TorrentEngineManager;
+import com.researchnet.researchnetwork.entity.TorrentRecord;
+import com.researchnet.researchnetwork.exception.TorrentConflictException;
+import com.researchnet.researchnetwork.exception.TorrentNotFoundException;
+import com.researchnet.researchnetwork.repository.TorrentRecordRepository;
+import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import java.nio.file.Path;
+import java.io.File;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+@Service
+public class TorrentEngineService {
+
+    private static final Pattern BTIH_PATTERN = Pattern.compile(
+            "(?:^|[?&])xt=urn:btih:([a-fA-F0-9]{40})(?:&|$)",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    private final TorrentEngineManager engineManager;
+    private final TorrentRecordRepository repository;
+    private final Path downloadPath;
+    private final Path torrentFilePath;
+
+    public TorrentEngineService(
+            TorrentEngineManager engineManager,
+            TorrentRecordRepository repository,
+            @Value("${research-network.download-dir:downloads}")
+                String downloadDirectory,
+                @Value("${research-network.torrent-file:}")
+                String torrentFile
+    ) {
+        this.engineManager = engineManager;
+        this.repository = repository;
+        this.downloadPath = Path.of(downloadDirectory)
+                .toAbsolutePath()
+                .normalize();
+            this.torrentFilePath = torrentFile.isBlank()
+                ? null
+                : Path.of(torrentFile).toAbsolutePath().normalize();
+    }
+
+    @PostConstruct
+    public void restoreTorrents() {
+        for (TorrentRecord record : repository.findAll()) {
+            try {
+            File saveDirectory =
+                Path.of(record.getDownloadDirectory()).toFile();
+            boolean localMetadataAvailable = torrentFilePath != null
+                && engineManager.torrentFileMatches(
+                torrentFilePath.toFile(),
+                record.getInfoHash());
+
+            if (localMetadataAvailable) {
+                engineManager.downloadTorrentFile(
+                    torrentFilePath.toFile(),
+                    record.getInfoHash(),
+                    saveDirectory
+                );
+                } else if (!engineManager.isTorrentActive(record.getInfoHash())) {
+                engineManager.download(record.getMagnetLink(), saveDirectory);
+            }
+
+                System.out.println(
+                        "Restored torrent: " + record.getInfoHash()
+                );
+            } catch (RuntimeException exception) {
+                System.err.println(
+                        "Could not restore torrent "
+                                + record.getInfoHash()
+                                + ": "
+                                + exception.getMessage()
+                );
+            }
+        }
+    }
+
+    public Map<String, Object> download(String magnetLink) {
+        if (magnetLink == null ||
+                !magnetLink.startsWith("magnet:?")) {
+            throw new IllegalArgumentException(
+                    "A valid magnet link is required"
+            );
+        }
+
+        Matcher matcher = BTIH_PATTERN.matcher(magnetLink);
+
+        if (!matcher.find()) {
+            throw new IllegalArgumentException(
+                    "A valid 40-character hexadecimal BTIH info hash is required"
+            );
+        }
+
+        String hash = matcher.group(1).toLowerCase();
+
+        TorrentRecord existing = repository.findById(hash).orElse(null);
+
+        if (existing != null) {
+            throw new TorrentConflictException(
+                "Torrent is already registered: " + hash
+            );
+        }
+
+        engineManager.download(magnetLink, downloadPath.toFile());
+
+        repository.save(new TorrentRecord(
+            hash,
+            magnetLink,
+            downloadPath.toString()
+        ));
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("infoHash", hash);
+        response.put("message", "Torrent download request accepted");
+        response.put("downloadDirectory", downloadPath.toString());
+        response.put("statusUrl", "/api/torrents/" + hash);
+
+        return response;
+    }
+
+    public Map<String, Object> getStatus() {
+        return engineManager.getStatus();
+    }
+
+    public Map<String, Object> getTorrent(String infoHash) {
+        String hash = normalizeInfoHash(infoHash);
+        requireRegistered(hash);
+
+        return engineManager.getTorrentStatus(hash);
+    }
+
+    public Map<String, Object> getAllTorrents() {
+        Map<String, Object> torrents = new LinkedHashMap<>();
+
+        for (TorrentRecord record : repository.findAll()) {
+            String hash = record.getInfoHash();
+
+            try {
+                torrents.put(hash, engineManager.getTorrentStatus(hash));
+            } catch (IllegalArgumentException exception) {
+                Map<String, Object> pending = new LinkedHashMap<>();
+                pending.put("infoHash", hash);
+                pending.put("status", "PENDING_OR_UNAVAILABLE");
+                pending.put("downloadDirectory",
+                        record.getDownloadDirectory());
+                torrents.put(hash, pending);
+            }
+        }
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("count", torrents.size());
+        response.put("torrents", torrents);
+
+        return response;
+    }
+
+    public Map<String, Object> pauseTorrent(String infoHash) {
+        String hash = normalizeInfoHash(infoHash);
+        requireRegistered(hash);
+        engineManager.pauseTorrent(hash);
+
+        return Map.of(
+                "infoHash", hash,
+                "action", "pause",
+                "message", "Torrent pause requested"
+        );
+    }
+
+    public Map<String, Object> resumeTorrent(String infoHash) {
+        String hash = normalizeInfoHash(infoHash);
+        requireRegistered(hash);
+        engineManager.resumeTorrent(hash);
+
+        return Map.of(
+                "infoHash", hash,
+                "action", "resume",
+                "message", "Torrent resume requested"
+        );
+    }
+
+    public Map<String, Object> removeTorrent(String infoHash) {
+        String hash = normalizeInfoHash(infoHash);
+        requireRegistered(hash);
+
+        engineManager.removeTorrent(hash);
+        repository.deleteById(hash);
+
+        return Map.of(
+                "infoHash", hash,
+                "action", "remove",
+                "message", "Torrent removed from session and registry; downloaded files are retained"
+        );
+    }
+
+    private void requireRegistered(String hash) {
+        if (!repository.existsById(hash)) {
+            throw new TorrentNotFoundException(
+                    "Torrent is not registered by this application: " + hash
+            );
+        }
+    }
+
+    private String normalizeInfoHash(String infoHash) {
+        if (infoHash == null ||
+                !infoHash.matches("(?i)^[a-f0-9]{40}$")) {
+            throw new IllegalArgumentException(
+                    "Info hash must contain exactly 40 hexadecimal characters"
+            );
+        }
+
+        return infoHash.toLowerCase();
+    }
+}

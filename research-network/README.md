@@ -1,0 +1,397 @@
+# Decentralized Research Sharing Network
+
+Research Network is a Java and Spring Boot application exploring decentralized research-file distribution through BitTorrent. It currently provides a REST API for registering magnet links, starting downloads through libtorrent4j, monitoring torrent and engine status, and controlling active torrent sessions. A structured research catalogue and sharing layer are planned on top of this distribution foundation.
+
+The current focus is reliable torrent-session management: a client submits a magnet link, the service starts the download, records the torrent in a local database, attempts to restore registered torrents when the application starts again, and exposes progress information through HTTP endpoints. Reliable metadata recovery, verification of existing files after restart, and end-to-end recovery tests remain in progress.
+
+## Problem Statement
+
+A torrent download normally requires a client application, a running torrent session, a download directory, and a way to monitor or control the transfer. That makes it difficult for another application or user interface to manage torrent downloads consistently. Research material also commonly depends on centralized repositories, cloud storage, or direct links, which can create availability, cost, and discovery limitations.
+
+The project addresses this problem by providing:
+
+- A REST interface for torrent operations.
+- A managed libtorrent4j session running inside Spring Boot.
+- Persistent records for registered torrents.
+- Automatic restoration of registered torrents after an application restart.
+- Status information such as progress, rates, peers, seeds, and completion state.
+- A predictable health and error-response surface for API clients.
+
+The longer-term research-sharing problem includes:
+
+- Centralized dependency on one host or platform.
+- Distribution bottlenecks for large research files.
+- Loss of availability when an original host goes offline.
+- Limited peer contribution to distribution capacity.
+- Fragmented discovery of research files and their metadata.
+
+## Solution Overview
+
+The application separates HTTP handling, business operations, torrent engine integration, and persistence:
+
+1. `TorrentController` receives REST requests and returns API responses.
+2. `TorrentEngineService` validates magnet links, normalizes info hashes, coordinates persistence, and applies torrent lifecycle rules.
+3. `TorrentEngineManager` owns the libtorrent4j `SessionManager`, starts the BitTorrent engine and DHT, and translates native torrent status into response data.
+4. `TorrentRecordRepository` stores torrent registrations through Spring Data JPA.
+5. H2 stores the database on disk, while downloaded content is written to the configured download directory.
+6. `ApiExceptionHandler` converts common validation and engine failures into JSON error responses.
+
+The current implementation uses a file-backed H2 database and a Windows libtorrent4j native runtime. This is suitable for local development and prototyping; deployment hardening, broader platform support, and the research catalogue remain future work.
+
+### High-level architecture
+
+```text
+Client / REST API Consumer
+          |
+          v
+Spring Boot REST Controllers
+          |
+          v
+TorrentEngineService
+          |
+          +---------------------> TorrentRecordRepository
+          |                        (H2 database)
+          v
+TorrentEngineManager
+          |
+          v
+libtorrent4j SessionManager
+          |
+          +---- DHT / peer discovery
+          +---- Peer-to-peer data transfer
+          |
+          v
+Configured download directory
+```
+
+## Current Features
+
+### Application and engine
+
+- Spring Boot application targeting Java 21.
+- libtorrent4j `2.1.0-39` integration.
+- BitTorrent session startup and clean shutdown.
+- DHT startup for peer discovery.
+- Automatic extraction of the Windows native libtorrent library during the Maven build.
+- Configurable download directory.
+- File-backed H2 database for torrent registrations.
+
+### Torrent lifecycle
+
+- Submit a magnet link for download.
+- Validate that the request contains a magnet link and a 40-character hexadecimal BTIH info hash.
+- Avoid registering the same info hash more than once.
+- Persist torrent metadata after accepting a new download.
+- Restore persisted torrent registrations during application startup.
+- Inspect a local `.torrent` file and report its calculated info hash through the `TorrentFileInspector` utility.
+- Read one torrent's current status.
+- List all registered torrents.
+- Pause an active torrent.
+- Resume an active torrent.
+- Remove a torrent from the active session and registry without intentionally deleting downloaded files.
+
+### Status information
+
+The torrent status response can include:
+
+- Info hash and torrent name.
+- Torrent engine state.
+- Completion percentage.
+- Downloaded and total bytes.
+- Download and upload rates.
+- Connected peers and seeds.
+- Seeding and finished flags.
+- Metadata availability.
+- A distinct `CHECKING` status while libtorrent checks files or resume data.
+- A simplified status such as `WAITING_FOR_METADATA`, `DOWNLOADING`, or `COMPLETED`.
+- Native verification metrics including `verifiedPieceCount` and `pieceCount`.
+
+## API Reference
+
+The application runs with the default Spring Boot HTTP port unless another port is configured.
+
+### Health check
+
+```http
+GET /api/health
+```
+
+Example response:
+
+```json
+{
+  "status": "UP",
+  "application": "Research Network"
+}
+```
+
+### BitTorrent engine status
+
+```http
+GET /api/torrent/status
+```
+
+Returns engine-running and DHT information, including current aggregate upload/download rates and DHT node count.
+
+### Register and start a torrent
+
+```http
+POST /api/torrents
+Content-Type: application/json
+```
+
+Request body:
+
+```json
+{
+  "magnetLink": "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=example"
+}
+```
+
+The endpoint returns HTTP `202 Accepted` when the request is accepted. The response includes the normalized info hash, download directory, a message, and the status URL.
+
+### List registered torrents
+
+```http
+GET /api/torrents
+```
+
+Returns the number of registered torrents and a map of torrent statuses. A persisted torrent that is not currently available in the active native session is represented as `PENDING_OR_UNAVAILABLE`.
+
+### Read one torrent
+
+```http
+GET /api/torrents/{infoHash}
+```
+
+Returns the current libtorrent status for the registered torrent.
+
+### Pause a torrent
+
+```http
+POST /api/torrents/{infoHash}/pause
+```
+
+### Resume a torrent
+
+```http
+POST /api/torrents/{infoHash}/resume
+```
+
+### Remove a torrent
+
+```http
+DELETE /api/torrents/{infoHash}
+```
+
+The torrent is removed from the active session and the database registry. Downloaded files are retained by the current implementation.
+
+### Error responses
+
+Invalid arguments are returned as HTTP `400 Bad Request` with a response similar to:
+
+```json
+{
+  "error": "Bad Request",
+  "message": "..."
+}
+```
+
+Engine availability failures are returned as HTTP `503 Service Unavailable`.
+
+## Project Structure
+
+```text
+research-network/
+├── pom.xml
+├── mvnw
+├── mvnw.cmd
+├── README.md
+├── data/                             File-backed H2 database files
+├── research-downloads/               Downloaded torrent content
+├── src/
+│   ├── main/
+│   │   ├── java/com/researchnet/researchnetwork/
+│   │   │   ├── ResearchNetworkApplication.java
+│   │   │   ├── controller/
+│   │   │   │   ├── ApiExceptionHandler.java
+│   │   │   │   ├── HealthController.java
+│   │   │   │   └── TorrentController.java
+│   │   │   ├── dto/
+│   │   │   │   └── TorrentDownloadRequest.java
+│   │   │   ├── engine/
+│   │   │   │   └── TorrentEngineManager.java
+│   │   │   ├── entity/
+│   │   │   │   └── TorrentRecord.java
+│   │   │   ├── repository/
+│   │   │   │   └── TorrentRecordRepository.java
+│   │   │   ├── service/
+│   │   │   │   └── TorrentEngineService.java
+│   │   │   ├── torrent/                Reserved package for torrent-specific components
+│   │   │   └── util/
+│   │   │       └── TorrentFileInspector.java
+│   │   └── resources/
+│   │       ├── application.properties
+│   │       ├── static/
+│   │       └── templates/
+│   └── test/
+│       └── java/com/researchnet/researchnetwork/
+│           └── ResearchNetworkApplicationTests.java
+└── target/                            Maven build output; do not edit manually
+```
+
+The `data/` and `research-downloads/` directories are runtime data locations. They should be treated as application state rather than source code.
+
+## Configuration
+
+The main configuration is in `src/main/resources/application.properties`:
+
+```properties
+spring.application.name=research-network
+research-network.download-dir=./research-downloads
+spring.datasource.url=jdbc:h2:file:./data/research-network-db
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.open-in-view=false
+```
+
+The download directory can be changed with the `research-network.download-dir` property. The database is currently persisted to a local H2 file using the default `sa` user with no password, which is appropriate only for local development.
+
+## Requirements
+
+- Windows for the currently configured native libtorrent runtime.
+- Java 21 or a compatible newer Java runtime.
+- Maven Wrapper included in the repository.
+- Network access for resolving dependencies and for BitTorrent peer discovery/downloads.
+- A valid magnet link containing a 40-character hexadecimal BTIH info hash.
+
+## Running the Application
+
+From the project root on Windows:
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+The build extracts the native libtorrent library into `target/native-extracted`. The Maven Surefire configuration also points tests at this native library location.
+
+After startup, verify the service with:
+
+```powershell
+Invoke-RestMethod http://localhost:8080/api/health
+Invoke-RestMethod http://localhost:8080/api/torrent/status
+```
+
+To submit a torrent from PowerShell:
+
+```powershell
+$body = @{
+    magnetLink = 'magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567'
+} | ConvertTo-Json
+
+Invoke-RestMethod `
+    -Method Post `
+    -Uri http://localhost:8080/api/torrents `
+    -ContentType 'application/json' `
+    -Body $body
+```
+
+Use a real magnet link when performing an actual download. The example hash is only a request-shape example.
+
+## Building and Testing
+
+Run the test suite with:
+
+```powershell
+.\mvnw.cmd test
+```
+
+The current automated tests verify that the Spring application context starts successfully, that new records initialize `createdAt`, that the repository's local `.torrent` fixture loads into the live libtorrent session, and that complete, missing, partial, and corrupted file fixtures produce the expected completion outcomes. Controller and service tests cover accepted and invalid requests, duplicate registration, unknown torrents, lifecycle delegation, and startup restoration. Tests use an in-memory H2 database so they do not mutate runtime data.
+
+## Recovery Work In Progress
+
+The service restores a persisted record from a configured local `.torrent` file when that file's info hash matches the record. Records without matching local metadata continue through magnet recovery. The live engine checks existing files, and integration tests verify complete, missing, partial, and corrupted file outcomes using temporary copies of the small research archive fixture.
+
+A restored magnet without immediately available peer metadata may still remain in a state such as:
+
+```text
+torrentState: DOWNLOADING_METADATA
+name: ""
+totalBytes: 0
+connectedPeers: 0
+metadataAvailable: false
+```
+
+The repository includes `gen_signed_20190709_archive.torrent` and `TorrentFileInspector`. Tests load the local metadata into the live session and verify its info hash. File verification is performed by libtorrent; the database and mere file existence are not treated as proof of completion.
+
+The application must not mark a torrent completed solely because a database row says it was completed, a file exists, or an earlier response reported 100 percent. Completion should be based on the live engine after metadata and piece checking.
+
+## Progress Status
+
+### Completed
+
+- Spring Boot project setup and Java 21 configuration.
+- REST API skeleton and health endpoint.
+- libtorrent4j dependency and Windows native library extraction.
+- BitTorrent engine and DHT lifecycle management.
+- Magnet-link and info-hash validation.
+- Torrent download registration and duplicate detection.
+- Persistent torrent registry using Spring Data JPA and H2.
+- Startup restoration of persisted torrents.
+- Torrent listing, detail status, pause, resume, and removal operations.
+- Central handling for common bad-request and engine-availability errors.
+- Successful Maven test execution with context-load and `createdAt` regression coverage.
+- `TorrentRecord.createdAt` is now initialized for new records and covered by an automated test.
+- Configurable local `.torrent` metadata loading during startup recovery.
+- Info-hash validation between local metadata and the persisted torrent record.
+- Duplicate active-session protection for local metadata recovery.
+- Explicit `CHECKING` status mapping for libtorrent file or resume-data checks.
+- Idempotent startup recovery for both local metadata and magnet fallback paths.
+- Live integration coverage for loading the repository `.torrent` fixture.
+- Native verified-piece count and total-piece count exposed in torrent status.
+- Complete, missing, partial, and corrupted existing-file verification tests.
+- Controller tests for accepted download requests and blank-input validation.
+- Service tests for new/duplicate registration, malformed magnet links, unknown torrents, pause/resume/remove delegation, and startup restoration.
+- Persistence-to-engine integration test for reloading a saved torrent and repeating recovery idempotently.
+- Two-context restart integration test using temporary file-backed H2 and local torrent metadata.
+- Unknown torrent detail, pause, resume, and delete requests return HTTP 404.
+- Duplicate torrent registration returns HTTP 409 and does not issue another engine download.
+- Large ISO files under `research-downloads/` are excluded from Git; small metadata fixtures required by tests remain included.
+- Full Maven suite: 16 tests passing, 0 failures, 0 errors (2026-12-04).
+
+### Remaining Work
+
+The following items should be completed before treating the service as production-ready:
+
+1. Add consistent custom handling for bean-validation failures from `@Valid` request bodies.
+2. Decide whether to support additional valid magnet-link formats, including base32 BTIH values and parameter ordering variations.
+3. Replace `System.out` and `System.err` with structured application logging.
+4. Add authentication, authorization, rate limiting, and torrent ownership if the service will be exposed beyond a trusted local environment.
+5. Make native dependency handling portable for Linux and macOS, or document Windows as an explicit deployment requirement.
+6. Add configuration for ports, database credentials, storage limits, and lifecycle policies.
+7. Add download cleanup or retention policies if removed torrent data should not remain indefinitely.
+8. Add API documentation, such as OpenAPI/Swagger, and a client-facing usage guide.
+9. Build the planned research-sharing layer with catalogue metadata, search, tags, ownership, permissions, and provenance after recovery is dependable.
+
+## Known Limitations
+
+- The current native dependency configuration is Windows-specific.
+- The service does not authenticate callers.
+- Downloaded files are retained after a torrent is removed.
+- The accepted magnet-link parser is intentionally narrow.
+- The test suite has minimal behavioral coverage.
+- H2 and the default database credentials are not suitable for production deployment.
+- Runtime data and generated build output should not be committed as source artifacts.
+
+## Next Recommended Milestone
+
+The next milestone should focus on a precise API error contract:
+
+1. Standardize bean-validation error responses while preserving malformed input as `400`, unknown torrents as `404`, conflicts as `409`, and engine failures as `503`.
+
+Once that milestone is complete, the service will have a clearer API contract and enough automated coverage to support adding a UI, broader platform support, production persistence, and the research catalogue.
+
+## Project Vision
+
+The long-term vision is a platform where researchers and communities can publish structured information about research resources and distribute large files through a peer-to-peer network. The BitTorrent engine is the distribution foundation; the future research-sharing layer will provide resource descriptions, discovery, ownership, access rules, and collaboration workflows.
+
+The immediate priority is dependable metadata loading, existing-file verification, and restart recovery. Product features such as users, permissions, catalogue search, and collaboration should follow after that foundation is proven.
