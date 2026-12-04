@@ -108,6 +108,7 @@ Key classes:
 - JPA-to-engine integration coverage for persisted torrent reload and idempotent recovery
 - True two-context restart test using temporary file-backed H2 and local torrent metadata
 - Dedicated not-found exception and HTTP 404 responses for unknown torrent lookup and lifecycle operations
+- Cross-platform native libtorrent dependency support: Windows (x86_64 .dll), Linux (x86_64 + aarch64 .so), macOS (arm64 .dylib) via Maven OS profiles; `java.library.path` selected automatically by active OS profile
 - Dedicated conflict exception and HTTP 409 for duplicate torrent registration
 - Structured HTTP 400 response for bean-validation failures with per-field messages
 - SLF4J logging for engine lifecycle and recovery events, including torrent info hash and exception details
@@ -119,23 +120,22 @@ Key classes:
 - Per-torrent owner persisted with registrations and enforced on list, detail, pause, resume, and removal
 - Owner mismatches return 404 to avoid disclosing another account's torrent
 - Startup migration assigns legacy ownerless rows to the configured primary account
-- Maven test suite currently uses twenty tests
+- Maven test suite currently uses twenty-seven tests
 
 ## Current Remaining Work
 
 Implement one item at a time, in this order unless the live code proves a higher-priority blocker:
 
-1. Make native dependency handling portable for Linux and macOS or clearly document Windows-only deployment.
-2. Move runtime settings into environment-specific configuration.
-3. Add database credentials and production persistence configuration.
-4. Add storage limits and download cleanup/retention policies.
-5. Add OpenAPI/Swagger documentation.
-6. Build the research catalogue and discovery layer.
-7. Add users, permissions, tags/categories, provenance, search, and collaboration workflows.
+1. Move runtime settings into environment-specific configuration.
+2. Add database credentials and production persistence configuration.
+3. Add storage limits and download cleanup/retention policies.
+4. Add OpenAPI/Swagger documentation.
+5. Build the research catalogue and discovery layer.
+6. Add users, permissions, tags/categories, provenance, search, and collaboration workflows.
 
 ## Known Limitations
 
-- The Windows native dependency is not cross-platform yet.
+- Native libtorrent support is cross-platform via Maven OS profiles (Windows, Linux, macOS); deployment on untested architectures may require profile additions.
 - Runtime H2 is file-backed and may require recovery/backup handling.
 - Magnet parsing supports hexadecimal and Base32 BTIH forms; magnet extensions beyond these formats remain unsupported.
 - Authentication users are provisioned in-memory from configuration; there is no user registration or persistent account repository.
@@ -211,8 +211,8 @@ If implementation is blocked:
 ## Session Snapshot
 
 - Snapshot date: 2026-12-04
-- Last verified state: `./mvnw test` passed with 20 tests, 0 failures, and 0 errors
-- Current first remaining item: support native libtorrent dependencies beyond Windows or document Windows-only deployment
+- Last verified state: `./mvnw test` passed with 27 tests, 0 failures, and 0 errors
+- Current first remaining item: move runtime settings into environment-specific configuration
 - Project vision: keep recovery trustworthy before adding the research catalogue and multi-user sharing layer
 
 ## File Updates Checklist

@@ -72,7 +72,7 @@ Configured download directory
 - libtorrent4j `2.1.0-39` integration.
 - BitTorrent session startup and clean shutdown.
 - DHT startup for peer discovery.
-- Automatic extraction of the Windows native libtorrent library during the Maven build.
+- Automatic extraction of platform-specific native libtorrent libraries during the Maven build (Windows, Linux, macOS).
 - Configurable download directory.
 - File-backed H2 database for torrent registrations.
 
@@ -268,8 +268,8 @@ The primary account uses `RESEARCH_NETWORK_USERNAME` and `RESEARCH_NETWORK_PASSW
 
 ## Requirements
 
-- Windows for the currently configured native libtorrent runtime.
 - Java 21 or a compatible newer Java runtime.
+- Native libtorrent runtime for your platform: Windows (x86_64), Linux (x86_64 or aarch64), or macOS (arm64).
 - Maven Wrapper included in the repository.
 - Network access for resolving dependencies and for BitTorrent peer discovery/downloads.
 - A valid magnet link containing a 40-character hexadecimal or 32-character Base32 BTIH info hash.
@@ -366,6 +366,7 @@ The application must not mark a torrent completed solely because a database row 
 - Live integration coverage for loading the repository `.torrent` fixture.
 - Native verified-piece count and total-piece count exposed in torrent status.
 - Complete, missing, partial, and corrupted existing-file verification tests.
+- Cross-platform native libtorrent support: Windows (x86_64 .dll), Linux (x86_64 + aarch64 .so), macOS (arm64 .dylib) via Maven OS profiles; `java.library.path` selected automatically by the active OS profile.
 - Controller tests for accepted download requests and blank-input validation.
 - Service tests for new/duplicate registration, malformed magnet links, unknown torrents, pause/resume/remove delegation, and startup restoration.
 - Persistence-to-engine integration test for reloading a saved torrent and repeating recovery idempotently.
@@ -384,21 +385,19 @@ The application must not mark a torrent completed solely because a database row 
 - Security integration coverage verifies anonymous rejection and authenticated access.
 - Security integration coverage verifies allowed submissions and 429 on the first request above the configured limit.
 - Security integration coverage verifies cross-account 404 responses and owner-filtered lists.
-- Full Maven suite: 20 tests passing, 0 failures, 0 errors (2026-12-04).
+- Full Maven suite: 27 tests passing, 0 failures, 0 errors (2026-12-04).
 
 ### Remaining Work
 
 The following items should be completed before treating the service as production-ready:
 
-1. Make native dependency handling portable for Linux and macOS, or document Windows as an explicit deployment requirement.
-2. Move runtime settings and database credentials into production-safe environment-specific configuration.
+1. Move runtime settings and database credentials into production-safe environment-specific configuration.
 3. Add storage limits and download cleanup or retention policies.
 4. Add API documentation, such as OpenAPI/Swagger, and a client-facing usage guide.
 5. Build the planned research-sharing layer with catalogue metadata, search, tags, ownership, permissions, and provenance after recovery is dependable.
 
 ## Known Limitations
 
-- The current native dependency configuration is Windows-specific.
 - Accounts are provisioned in memory; self-service registration and durable account storage are not implemented.
 - Legacy ownerless records are assigned to the configured primary account at startup; review this migration policy before adding independent users to an existing deployment.
 - Rate limits are in-memory fixed windows and reset on process restart; they are not coordinated across multiple application instances.
@@ -411,12 +410,12 @@ The following items should be completed before treating the service as productio
 
 ## Next Recommended Milestone
 
-The next milestone should focus on native platform support:
+The next milestone should focus on environment-specific configuration:
 
-1. Support platform-specific libtorrent native artifacts for Linux and macOS, or explicitly constrain and document deployment to Windows.
-2. Keep the existing Windows build and tests working while adding platform selection.
+1. Move runtime settings and database credentials into production-safe environment-specific configuration.
+2. Add database credentials and production persistence configuration.
 
-Once that milestone is complete, the service will have a clearer API contract and enough automated coverage to support adding a UI, broader platform support, production persistence, and the research catalogue.
+Once that milestone is complete, the service will be ready for storage limits, OpenAPI documentation, and the research catalogue layer.
 
 ## Project Vision
 
