@@ -386,16 +386,15 @@ The application must not mark a torrent completed solely because a database row 
 - Security integration coverage verifies anonymous rejection and authenticated access.
 - Security integration coverage verifies allowed submissions and 429 on the first request above the configured limit.
 - Security integration coverage verifies cross-account 404 responses and owner-filtered lists.
-- Full Maven suite: 32 tests passing, 0 failures, 0 errors (2026-12-04).
+- Full Maven suite: 38 tests passing, 0 failures, 0 errors (2026-12-04).
 
 ### Remaining Work
 
 The following items should be completed before treating the service as production-ready:
 
-1. Add database credentials and production persistence configuration.
-2. Add storage limits and download cleanup or retention policies.
-3. Add API documentation, such as OpenAPI/Swagger, and a client-facing usage guide.
-4. Build the planned research-sharing layer with catalogue metadata, search, tags, ownership, permissions, and provenance after recovery is dependable.
+1. Add storage limits and download cleanup or retention policies.
+2. Add API documentation, such as OpenAPI/Swagger, and a client-facing usage guide.
+3. Build the planned research-sharing layer with catalogue metadata, search, tags, ownership, permissions, and provenance after recovery is dependable.
 
 ## Known Limitations
 
@@ -411,12 +410,12 @@ The following items should be completed before treating the service as productio
 
 ## Next Recommended Milestone
 
-The next milestone should focus on production persistence:
+The next milestone should focus on storage limits and retention:
 
-1. Add database credentials and production persistence configuration.
-2. Add storage limits and download cleanup or retention policies.
+1. Add storage limits and download cleanup or retention policies.
+2. Add API documentation, such as OpenAPI/Swagger, and a client-facing usage guide.
 
-Once that milestone is complete, the service will be ready for OpenAPI documentation and the research catalogue layer.
+Once that milestone is complete, the service will be ready for the research catalogue layer.
 
 ## Project Vision
 

@@ -110,6 +110,7 @@ Key classes:
 - Dedicated not-found exception and HTTP 404 responses for unknown torrent lookup and lifecycle operations
 - Cross-platform native libtorrent dependency support: Windows (x86_64 .dll), Linux (x86_64 + aarch64 .so), macOS (arm64 .dylib) via Maven OS profiles; `java.library.path` selected automatically by active OS profile
 - Environment-specific configuration: base `application.properties` plus `application-dev.properties` and `application-prod.properties`; all sensitive values sourced from environment variables
+- Production database credentials: `RESEARCH_NETWORK_DB_URL`, `RESEARCH_NETWORK_DB_USERNAME`, `RESEARCH_NETWORK_DB_PASSWORD` are required (no defaults); HikariCP connection pool configured; startup validation via `ProductionDatabaseValidator`
 - Dedicated conflict exception and HTTP 409 for duplicate torrent registration
 - Structured HTTP 400 response for bean-validation failures with per-field messages
 - SLF4J logging for engine lifecycle and recovery events, including torrent info hash and exception details
@@ -121,17 +122,16 @@ Key classes:
 - Per-torrent owner persisted with registrations and enforced on list, detail, pause, resume, and removal
 - Owner mismatches return 404 to avoid disclosing another account's torrent
 - Startup migration assigns legacy ownerless rows to the configured primary account
-- Maven test suite currently uses thirty-two tests
+- Maven test suite currently uses thirty-eight tests
 
 ## Current Remaining Work
 
 Implement one item at a time, in this order unless the live code proves a higher-priority blocker:
 
-1. Add database credentials and production persistence configuration.
-2. Add storage limits and download cleanup/retention policies.
-3. Add OpenAPI/Swagger documentation.
-4. Build the research catalogue and discovery layer.
-5. Add users, permissions, tags/categories, provenance, search, and collaboration workflows.
+1. Add storage limits and download cleanup/retention policies.
+2. Add OpenAPI/Swagger documentation.
+3. Build the research catalogue and discovery layer.
+4. Add users, permissions, tags/categories, provenance, search, and collaboration workflows.
 
 ## Known Limitations
 
